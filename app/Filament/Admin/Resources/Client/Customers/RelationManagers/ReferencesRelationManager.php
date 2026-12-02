@@ -26,6 +26,17 @@ class ReferencesRelationManager extends RelationManager
 
     protected static ?string $title = 'Referencias';
 
+    /**
+     * La ficha del cliente es una página de solo lectura (`ViewRecord`) y Filament deja
+     * las tablas de relación en modo lectura: por eso no aparecía el botón de crear una
+     * referencia. Las referencias se cargan justamente ahí, cuando se atiende al cliente,
+     * así que esta tabla sí se puede escribir.
+     */
+    public function isReadOnly(): bool
+    {
+        return false;
+    }
+
     public function form(Schema $schema): Schema
     {
         return $schema
