@@ -124,7 +124,7 @@ class EmployeePanelTest extends TestCase
         $this->assertNull($empleado->deleted_at);
     }
 
-    public function test_un_empleado_con_ventas_no_se_puede_borrar(): void
+    public function test_un_empleado_con_ventas_si_se_puede_borrar(): void
     {
         $empleado = Employee::factory()->create(['name' => 'Vendedor Con Ventas']);
 
@@ -133,14 +133,60 @@ class EmployeePanelTest extends TestCase
             'customer_id' => \App\Models\Customer::factory()->create()->id,
         ]);
 
+        // Las ventas guardan el nombre como texto: el botón de borrar está disponible…
         $this->assertTrue($empleado->hasHistory());
-        $this->assertFalse($empleado->delete(), 'Se borró un empleado con ventas.');
-        $this->assertNotNull(Employee::find($empleado->id));
 
-        // El botón de borrar no aparece para él, pero sí el de dar de baja.
         Livewire::test(ListEmployees::class)
-            ->assertTableActionHidden('delete', $empleado)
-            ->assertTableActionVisible('deactivate', $empleado);
+            ->assertTableActionVisible('delete', $empleado);
+
+        // …y borrarlo no toca el historial de caja.
+        $this->assertTrue($empleado->delete());
+        $this->assertDatabaseHas('inflows', ['salesperson' => 'Vendedor Con Ventas']);
+    }
+
+    public function test_el_prefijo_de_vendedor_se_cambia_desde_los_parametros(): void
+    {
+        // Antes era una constante en el código: cambiarla pedía editar PHP.
+        Livewire::test(ListEmployees::class)
+            ->callAction('employeeSettings', ['salesperson_code_prefix' => 'vnd-'])
+            ->assertHasNoActionErrors();
+
+        $this->assertSame('VND-', \App\Models\EmployeeSetting::salespersonPrefix());
+
+        // El código nuevo sale con el prefijo vigente, ya normalizado.
+        $this->assertStringStartsWith(
+            'VND-',
+            \App\Support\Salespeople::nextCode(),
+        );
+    }
+
+    public function test_un_empleado_con_boletas_no_se_puede_borrar(): void
+    {
+        $empleado = Employee::factory()->create(['name' => 'Con Boletas']);
+
+        // Una boleta de pago: es lo único que impide borrar (FK RESTRICT).
+        $periodo = \App\Models\PayrollPeriod::create([
+            'label' => '2026-11-Q2',
+            'start_date' => '2026-11-16',
+            'end_date' => '2026-11-30',
+            'payment_date' => '2026-11-30',
+            'type' => 'quincenal',
+            'status' => 'open',
+        ]);
+
+        \App\Models\Payslip::create([
+            'period_id' => $periodo->id,
+            'employee_id' => $empleado->id,
+            'employee_name' => $empleado->name,
+            'salary' => 500,
+            'net' => 500,
+        ]);
+
+        Livewire::test(ListEmployees::class)
+            ->callTableAction('delete', $empleado)
+            ->assertNotified(__('resources.employees.actions.cannot_delete'));
+
+        $this->assertNotNull(Employee::find($empleado->id), 'Se borró un empleado con boletas.');
     }
 
     public function test_un_empleado_sin_ventas_si_se_puede_borrar(): void

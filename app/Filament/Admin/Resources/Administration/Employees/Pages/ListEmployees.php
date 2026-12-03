@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Administration\Employees\Pages;
 
+use App\Filament\Admin\Actions\EmployeeSettingsAction;
 use App\Filament\Admin\pages\DataTransfer;
 use App\Filament\Admin\Resources\Administration\Employees\EmployeeResource;
 use Filament\Actions\Action;
@@ -16,6 +17,8 @@ class ListEmployees extends ListRecords
     {
         return [
             CreateAction::make(),
+
+            EmployeeSettingsAction::make(),
 
             // Los Excel de este módulo viven en Importar y exportar.
             Action::make('datos')

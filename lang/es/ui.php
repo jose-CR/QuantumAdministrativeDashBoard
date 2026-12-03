@@ -23,6 +23,13 @@ return [
 
     'employees' => [
         'new_job_title' => 'Nuevo puesto',
+        'settings' => 'Parámetros de empleados',
+        'settings_help' => 'El prefijo del código de vendedor: los códigos nuevos salen con lo que pongas acá.',
+        'settings_save' => 'Guardar parámetros',
+        'settings_saved' => 'Parámetros guardados',
+        'settings_saved_help' => 'Los próximos códigos de vendedor empiezan con :prefix',
+        'salesperson_prefix' => 'Prefijo del código de vendedor',
+        'salesperson_prefix_help' => 'Letras y un guion al final. Ejemplo: VEN- → los vendedores quedan VEN-0001, VEN-0002…',
     ],
 
     'payroll' => [

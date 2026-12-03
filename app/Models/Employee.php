@@ -50,7 +50,8 @@ class Employee extends Model
      * Prefijo de los códigos de vendedor: VEN-0001. Solo estos aparecen en el select
      * de vendedor de Caja.
      */
-    public const SALESPERSON_CODE_PREFIX = 'VEN-';
+    /** Valor de fábrica del prefijo; el vigente se cambia desde Empleados → Parámetros. */
+    public const SALESPERSON_CODE_PREFIX = EmployeeSetting::DEFAULT_SALESPERSON_PREFIX;
 
     protected $fillable = [
         'code',
@@ -98,13 +99,13 @@ class Employee extends Model
     }
 
     /**
-     * Un empleado con historial no se borra: se da de baja.
+     * Borrar un empleado no rompe las ventas: `inflows.salesperson` guarda el nombre como
+     * texto. Lo único que lo impide son sus boletas de pago (FK RESTRICT), y eso se avisa
+     * desde la pantalla.
      */
     protected static function booted(): void
     {
-        static::deleting(function (Employee $employee): bool {
-            return ! $employee->hasHistory();
-        });
+        // Sin bloqueo por historial de ventas: se puede borrar cualquier empleado.
     }
 
     public function payslips(): HasMany
@@ -118,7 +119,7 @@ class Employee extends Model
     public function scopeVendedores(Builder $query): Builder
     {
         return $query
-            ->where('code', 'like', self::SALESPERSON_CODE_PREFIX . '%')
+            ->where('code', 'like', EmployeeSetting::salespersonPrefix() . '%')
             ->orderBy('name');
     }
 

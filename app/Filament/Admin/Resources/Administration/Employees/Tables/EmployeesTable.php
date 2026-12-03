@@ -116,22 +116,36 @@ class EmployeesTable
                         'termination_date' => null,
                     ])),
 
-                // Un empleado con ventas no se borra: se da de baja.
+                // Se puede borrar cualquier empleado: las ventas guardan su nombre como
+                // texto y no dependen del registro. Solo frena si tiene boletas de pago.
                 DeleteAction::make()
-                    ->visible(fn (Employee $record): bool => ! $record->hasHistory()),
+                    ->modalHeading(fn (Employee $record): string => __('resources.employees.actions.delete')
+                        . ' ' . $record->name)
+                    ->before(function (DeleteAction $action, Employee $record): void {
+                        if ($record->payslips()->exists()) {
+                            Notification::make()
+                                ->danger()
+                                ->title(__('resources.employees.actions.cannot_delete'))
+                                ->body(__('resources.employees.actions.has_payslips'))
+                                ->send();
+
+                            $action->cancel();
+                        }
+                    }),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make()
-                        // La baja masiva tampoco se lleva a quien tiene historial.
+                        // Solo se frenan los que tienen boletas de pago (FK RESTRICT).
                         ->before(function (DeleteBulkAction $action): void {
-                            $conHistorial = $action->getSelectedRecords()
-                                ->filter(fn (Employee $record): bool => $record->hasHistory());
+                            $conBoletas = $action->getSelectedRecords()
+                                ->filter(fn (Employee $record): bool => $record->payslips()->exists());
 
-                            if ($conHistorial->isNotEmpty()) {
+                            if ($conBoletas->isNotEmpty()) {
                                 Notification::make()
                                     ->title(__('resources.employees.actions.cannot_delete'))
-                                    ->body($conHistorial->pluck('name')->implode(', '))
+                                    ->body(__('resources.employees.actions.has_payslips') . ' '
+                                        . $conBoletas->pluck('name')->implode(', '))
                                     ->danger()
                                     ->send();
 

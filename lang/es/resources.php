@@ -118,6 +118,8 @@ return [
             'deactivate' => 'Dar de baja',
             'reactivate' => 'Reactivar',
             'cannot_delete' => 'No se puede borrar: tiene ventas registradas',
+            'delete' => 'Borrar empleado',
+            'has_payslips' => 'Tiene boletas de pago: borrá esas boletas primero o dalo de baja.',
         ],
     ],
 

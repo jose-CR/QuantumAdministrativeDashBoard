@@ -23,6 +23,13 @@ return [
 
     'employees' => [
         'new_job_title' => 'New position',
+        'settings' => 'Employee settings',
+        'settings_help' => 'The salesperson code prefix: new codes come out with whatever you set here.',
+        'settings_save' => 'Save settings',
+        'settings_saved' => 'Settings saved',
+        'settings_saved_help' => 'New salesperson codes start with :prefix',
+        'salesperson_prefix' => 'Salesperson code prefix',
+        'salesperson_prefix_help' => 'Letters and a trailing dash. Example: VEN- → salespeople get VEN-0001, VEN-0002…',
     ],
 
     'payroll' => [

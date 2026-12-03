@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Employee;
+use App\Models\EmployeeSetting;
 
 /**
  * Vendedores de caja.
@@ -86,12 +87,12 @@ final class Salespeople
     public static function nextCode(): string
     {
         $ultimo = Employee::query()
-            ->where('code', 'like', Employee::SALESPERSON_CODE_PREFIX . '%')
+            ->where('code', 'like', EmployeeSetting::salespersonPrefix() . '%')
             ->pluck('code')
             ->map(fn (string $codigo): int => (int) preg_replace('/\D/', '', $codigo))
             ->max() ?? 0;
 
-        return Employee::SALESPERSON_CODE_PREFIX . str_pad((string) ($ultimo + 1), 4, '0', STR_PAD_LEFT);
+        return EmployeeSetting::salespersonPrefix() . str_pad((string) ($ultimo + 1), 4, '0', STR_PAD_LEFT);
     }
 
     /**
@@ -100,7 +101,7 @@ final class Salespeople
     public static function usesCodes(): bool
     {
         return Employee::query()
-            ->where('code', 'like', Employee::SALESPERSON_CODE_PREFIX . '%')
+            ->where('code', 'like', EmployeeSetting::salespersonPrefix() . '%')
             ->exists();
     }
 
@@ -114,7 +115,7 @@ final class Salespeople
     {
         return Employee::query()->when(
             self::usesCodes(),
-            fn ($query) => $query->where('code', 'like', Employee::SALESPERSON_CODE_PREFIX . '%'),
+            fn ($query) => $query->where('code', 'like', EmployeeSetting::salespersonPrefix() . '%'),
             fn ($query) => $query->where('job_title', 'vendedor'),
         );
     }

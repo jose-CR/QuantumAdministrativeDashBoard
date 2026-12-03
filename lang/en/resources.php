@@ -119,6 +119,8 @@ return [
             'deactivate' => 'Deactivate',
             'reactivate' => 'Reactivate',
             'cannot_delete' => 'Cannot delete: this employee has sales on record',
+            'delete' => 'Delete employee',
+            'has_payslips' => 'It has payslips: delete those payslips first or deactivate the employee.',
         ],
     ],
 
