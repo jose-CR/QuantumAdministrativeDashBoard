@@ -17,7 +17,7 @@ class Inflow extends Model
     protected $fillable = [
         'invoice_number', 'document_type', 'date', 'description', 'customer_id', 'amount', 'amount_paid',
         'payment_method', 'transfer_number', 'bank_id', 'transfer_date',
-        'payment_status', 'salesperson', 'notes',
+        'payment_status', 'salesperson', 'notes', 'charge_type', 'credit_id',
     ];
 
     protected $casts = [
@@ -94,6 +94,25 @@ class Inflow extends Model
 
     public function customer(){
         return $this->belongsTo(Customer::class);
+    }
+
+    /**
+     * El crédito al que corresponde este cobro, si es de crédito o abono.
+     *
+     * Es solo un vínculo: el estado del crédito se lee de `credits` (se recalcula con
+     * los pagos), no se copia en el ingreso.
+     */
+    public function credit()
+    {
+        return $this->belongsTo(Credit::class);
+    }
+
+    /**
+     * Estado del crédito, para mostrarlo en el listado sin guardar nada.
+     */
+    public function getCreditStatusAttribute(): ?string
+    {
+        return $this->credit?->status;
     }
 
     public function bank()

@@ -12,6 +12,14 @@
 */
 
 return [
+    'charge_types' => [
+        'contado' => 'Cash',
+        'credito' => 'Credit',
+        'abono' => 'Payment',
+        'otro' => 'Other',
+        'none' => 'Not specified',
+    ],
+
     'payments' => [
         'payment_date' => 'Payment date',
         'amount_edit_help' => 'If the payment was entered wrong, correct the amount: installments and the credit balance are recalculated. The correction is recorded.',
@@ -85,6 +93,11 @@ return [
     ],
 
     'inflow' => [
+        'charge_type' => 'Charge type',
+        'charge_type_help' => 'Cash, credit or payment. It describes the charge, not the credit status.',
+        'credit' => 'Credit',
+        'credit_help' => 'Only for credit or payment charges. The status (open/closed) is read from the credit.',
+        'no_salesperson' => 'No salesperson',
         'salesperson_help' => 'Pick a salesperson from the list or create a new one with the button below.',
         'new_salesperson' => 'New salesperson',
         'pick_attachment' => 'Use a file the customer already has',

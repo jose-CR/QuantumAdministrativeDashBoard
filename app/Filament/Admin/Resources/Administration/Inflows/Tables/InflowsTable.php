@@ -7,6 +7,8 @@ use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Inflow;
 use App\Models\Tag;
+use App\Support\ChargeTypes;
+use App\Support\CreditStatus;
 use App\Support\DocumentTypes;
 use App\Support\PaymentStatus;
 use App\Support\TagTypes;
@@ -87,8 +89,27 @@ class InflowsTable
                     ->formatStateUsing(fn (?string $state): string => PaymentStatus::label($state))
                     ->color(fn (?string $state): string => PaymentStatus::color($state)),
 
+                TextColumn::make('charge_type')
+                    ->label(__('ui.inflow.charge_type'))
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => ChargeTypes::label($state))
+                    ->color(fn (?string $state): string => ChargeTypes::color($state)),
+
+                // El estado del crédito se lee del crédito: no se guarda en el ingreso.
+                TextColumn::make('credit_id')
+                    ->label(__('ui.inflow.credit'))
+                    ->badge()
+                    ->formatStateUsing(fn ($state, Inflow $record): string => $record->credit
+                        ? '#' . $record->credit->id . ' · ' . CreditStatus::label($record->credit->status)
+                        : '—')
+                    ->color(fn (Inflow $record): string => $record->credit
+                        ? CreditStatus::color($record->credit->status)
+                        : 'gray')
+                    ->placeholder('—'),
+
                 TextColumn::make('salesperson')
                     ->label(__('resources.flow.inflow.salesperson'))
+                    ->placeholder(__('ui.inflow.no_salesperson'))
                     ->searchable(),
 
                 TextColumn::make('items_count')
@@ -119,6 +140,10 @@ class InflowsTable
                 SelectFilter::make('document_type')
                     ->label(__('ui.document_types.label'))
                     ->options(DocumentTypes::options(DocumentTypes::inflow())),
+
+                SelectFilter::make('charge_type')
+                    ->label(__('ui.inflow.charge_type'))
+                    ->options(ChargeTypes::options()),
 
                 // Etiqueta del cliente: sirve para ver, por ejemplo, solo lo de mayoristas.
                 SelectFilter::make('tag')

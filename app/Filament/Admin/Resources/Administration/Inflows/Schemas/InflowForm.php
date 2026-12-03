@@ -8,6 +8,8 @@ use App\Models\Credit;
 use App\Models\Customer;
 use App\Models\Inflow;
 use App\Models\Installment;
+use App\Support\ChargeTypes;
+use App\Support\CreditStatus;
 use App\Support\DocumentTypes;
 use App\Support\Salespeople;
 use App\Utils\Filament\FilamentSearch;
@@ -68,7 +70,7 @@ class InflowForm
                             ))
                             ->getOptionLabelUsing(fn (?string $value): ?string => $value)
                             ->native(false)
-                            ->required()
+                            // Opcional: no todo ingreso tiene vendedor (un abono, un ajuste).
                             ->helperText(__('ui.inflow.salesperson_help'))
                             ->createOptionForm([
                                 TextInput::make('name')
@@ -82,6 +84,35 @@ class InflowForm
                             // no aparecería en la lista la próxima vez.
                             ->createOptionUsing(fn (array $data): string => Salespeople::create($data['name']))
                             ->createOptionModalHeading(__('ui.inflow.new_salesperson')),
+
+                        // Qué clase de cobro es. Es un hecho del momento, no un
+                        // estado: el estado del crédito se lee del crédito.
+                        Select::make('charge_type')
+                            ->label(__('ui.inflow.charge_type'))
+                            ->options(ChargeTypes::options())
+                            ->default(ChargeTypes::CONTADO)
+                            ->native(false)
+                            ->live()
+                            ->helperText(__('ui.inflow.charge_type_help')),
+
+                        // Solo para cobros de crédito/abono: a qué crédito corresponde.
+                        // No crea pagos: el pago vive en las cuotas del crédito.
+                        Select::make('credit_id')
+                            ->label(__('ui.inflow.credit'))
+                            ->relationship(
+                                name: 'credit',
+                                titleAttribute: 'id',
+                                modifyQueryUsing: fn ($query, Get $get) => $query
+                                    ->when(filled($get('customer_id')), fn ($q) => $q->where('customer_id', $get('customer_id')))
+                                    ->orderByDesc('id'),
+                            )
+                            ->getOptionLabelFromRecordUsing(fn ($record): string => '#' . $record->id
+                                . ' · ' . CreditStatus::label($record->status)
+                                . ' · $' . number_format((float) $record->pending_balance, 2))
+                            ->searchable()
+                            ->preload()
+                            ->visible(fn (Get $get): bool => ChargeTypes::needsCredit($get('charge_type')))
+                            ->helperText(__('ui.inflow.credit_help')),
 
                         Textarea::make('description')
                             ->label(__('resources.flow.inflow.description'))

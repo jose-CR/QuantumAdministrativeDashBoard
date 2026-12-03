@@ -12,6 +12,14 @@
 */
 
 return [
+    'charge_types' => [
+        'contado' => 'Contado',
+        'credito' => 'Crédito',
+        'abono' => 'Abono',
+        'otro' => 'Otro',
+        'none' => 'Sin especificar',
+    ],
+
     'payments' => [
         'payment_date' => 'Fecha de pago',
         'amount_edit_help' => 'Si el pago se cargó mal, corregí el monto: las cuotas y el saldo del crédito se recalculan solos. La corrección queda anotada.',
@@ -85,6 +93,11 @@ return [
     ],
 
     'inflow' => [
+        'charge_type' => 'Tipo de cobro',
+        'charge_type_help' => 'Contado, crédito o abono. Es lo que es el cobro, no el estado del crédito.',
+        'credit' => 'Crédito',
+        'credit_help' => 'Solo para cobros de crédito o abono. El estado (abierto/cerrado) se lee del crédito.',
+        'no_salesperson' => 'Sin vendedor',
         'salesperson_help' => 'Elegí un vendedor de la lista o creá uno nuevo con el botón de abajo.',
         'new_salesperson' => 'Nuevo vendedor',
         'pick_attachment' => 'Usar un archivo que ya tiene el cliente',

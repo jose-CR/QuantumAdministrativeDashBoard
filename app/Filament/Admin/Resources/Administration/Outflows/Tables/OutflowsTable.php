@@ -2,9 +2,12 @@
 
 namespace App\Filament\Admin\Resources\Administration\Outflows\Tables;
 
+use App\Filament\Admin\Actions\ManageTagsAction;
 use App\Filament\Admin\Resources\Administration\Outflows\OutflowResource;
+use App\Filament\Concerns\TagsColumn;
 use App\Models\Outflow;
 use App\Support\DocumentTypes;
+use App\Support\TagTypes;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -54,6 +57,11 @@ class OutflowsTable
                     ->label(__('resources.flow.outflow.area'))
                     ->searchable(),
 
+                // Etiquetas de la salida (motivo del gasto: combustible, repuesto,
+                // garantía…). Son cosas que se inventan sobre la marcha; los estados
+                // (abierto/cerrado) no van acá, se derivan.
+                TagsColumn::make(TagTypes::OUTFLOW, __('resources.clients.fields.tags.tags')),
+
                 TextColumn::make('items_count')
                     ->label(__('ui.tables.items'))
                     ->counts('items')
@@ -86,6 +94,7 @@ class OutflowsTable
                     ->url($editUrl),
                 DeleteAction::make()
                     ->modalHeading(fn (Outflow $record) => "__('resources.flow.delete') {$record->invoice_code}"),
+                ManageTagsAction::make(TagTypes::OUTFLOW),
 
                 Action::make('verAdjuntos')
                     ->label(__('resources.flow.see_attachment'))
