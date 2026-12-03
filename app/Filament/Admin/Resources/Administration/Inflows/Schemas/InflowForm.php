@@ -49,7 +49,7 @@ class InflowForm
                                 ->relationship('customer', 'full_name')
                                 ->required(),
                             Customer::query(),
-                            ['full_name', 'document_number', 'phone'],
+                            ['full_name', 'document_number'],
                             ['full_name', 'document_number'],
                         ),
 
