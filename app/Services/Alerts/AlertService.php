@@ -157,23 +157,6 @@ class AlertService
             ->update(['status' => Alert::STATUS_CANCELLED]);
     }
 
-    public function updateUpcomingDate(Installment $installment, int $daysBefore = 5): void
-    {
-        Alert::query()
-            ->where('installment_id', $installment->id)
-            ->where('type', Alert::TYPE_UPCOMING_PAYMENT)
-            ->update([
-                'alert_at' => $installment->due_date->copy()->subDays($daysBefore),
-                'message' => sprintf(
-                    __('resources.alert.upcoming_message'),
-                    $installment->credit->client->full_name,
-                    $installment->number,
-                    $installment->due_date->format('d/m/Y'),
-                ),
-                'metadata' => ['days_before' => $daysBefore],
-            ]);
-    }
-
     /**
      * A quién le llega la alerta: el asignado y quien la creó; si no hay
      * ninguno (alertas automáticas), a quienes trabajan con créditos.
