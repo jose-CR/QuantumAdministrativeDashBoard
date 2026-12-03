@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Concerns\ChecksWidgetPermission;
 use App\Support\Credits\CreditsMonthSummary;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -16,6 +17,8 @@ use Illuminate\Support\Carbon;
  */
 class CreditsCollectedByTagWidget extends TableWidget
 {
+    use ChecksWidgetPermission;
+
     use InteractsWithPageFilters;
 
     protected static ?int $sort = 7;

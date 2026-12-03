@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Concerns\ChecksWidgetPermission;
 use App\Models\Article;
 use App\Models\Category;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class ArticlesStatsWidget extends StatsOverviewWidget
 {
+    use ChecksWidgetPermission;
+
     use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;

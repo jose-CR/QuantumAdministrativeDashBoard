@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Concerns\ChecksWidgetPermission;
 use App\Models\Inflow;
 use App\Models\Outflow;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CashFlowStatsWidget extends StatsOverviewWidget
 {
+    use ChecksWidgetPermission;
+
     use InteractsWithPageFilters;
 
     protected static ?int $sort = 1;

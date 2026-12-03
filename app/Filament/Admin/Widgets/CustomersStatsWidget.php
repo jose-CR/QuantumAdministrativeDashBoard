@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Concerns\ChecksWidgetPermission;
 use App\Models\Credit;
 use App\Models\Customer;
 use Filament\Support\Icons\Heroicon;
@@ -12,6 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CustomersStatsWidget extends StatsOverviewWidget
 {
+    use ChecksWidgetPermission;
+
     use InteractsWithPageFilters;
 
     protected ?string $pollingInterval = null;

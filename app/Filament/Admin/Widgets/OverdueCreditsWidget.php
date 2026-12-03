@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
+use App\Filament\Concerns\ChecksWidgetPermission;
 use App\Filament\Admin\Actions\CustomerStatementAction;
 use App\Filament\Admin\Resources\Client\Customers\CustomerResource;
 use App\Filament\Admin\Resources\Credits\Loans\LoansResource;
@@ -23,6 +24,8 @@ use Illuminate\Support\Carbon;
  */
 class OverdueCreditsWidget extends TableWidget
 {
+    use ChecksWidgetPermission;
+
     protected static ?int $sort = 5;
 
     protected int|string|array $columnSpan = 'full';
