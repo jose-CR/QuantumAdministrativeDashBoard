@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Support\Permissions;
+
+/**
+ * Permisos propios de cada botón de acción del panel.
+ *
+ * Atar un botón a un permiso de recurso (`Update:Customer`) obliga a dar permiso de
+ * editar el cliente para dejar subir un comprobante: dos cosas distintas con un solo
+ * permiso. Cada acción tiene el suyo y se marca por separado en Shield.
+ *
+ * Se registran en config/filament-shield.php (custom_permissions), así que aparecen en
+ * la pestaña «Permisos personalizados» del rol y `shield:generate` los crea.
+ */
+final class ActionPermissions
+{
+    public const CREATE_CREDIT = 'Use:CreateCredit';
+
+    public const REFINANCE_CREDIT = 'Use:RefinanceCredit';
+
+    public const PAY_INSTALLMENT = 'Use:PayInstallment';
+
+    public const CASH_REPORT = 'Use:CashReport';
+
+    public const ACCOUNT_STATEMENT = 'Use:AccountStatement';
+
+    public const OVERDUE_STATEMENT = 'Use:OverdueStatement';
+
+    public const ATTACH_FILE = 'Use:AttachFile';
+
+    public const MANAGE_TAGS = 'Use:ManageTags';
+
+    public const GENERATE_PAYROLL = 'Use:GeneratePayroll';
+
+    public const PAYROLL_SETTINGS = 'Use:PayrollSettings';
+
+    public const PAYSLIPS_EXCEL = 'Use:PayslipsExcel';
+
+    public const EMPLOYEE_SETTINGS = 'Use:EmployeeSettings';
+
+    /**
+     * Permiso => etiqueta que se ve en la pantalla de roles.
+     *
+     * @return array<string, string>
+     */
+    public static function labels(): array
+    {
+        return [
+            self::CREATE_CREDIT => 'Crear crédito desde la ficha',
+            self::REFINANCE_CREDIT => 'Refinanciar crédito',
+            self::PAY_INSTALLMENT => 'Registrar pago de cuota',
+            self::CASH_REPORT => 'Reporte de caja',
+            self::ACCOUNT_STATEMENT => 'Estado de cuenta del cliente',
+            self::OVERDUE_STATEMENT => 'Créditos vencidos (Excel)',
+            self::ATTACH_FILE => 'Adjuntar archivo al cliente',
+            self::MANAGE_TAGS => 'Gestionar etiquetas',
+            self::GENERATE_PAYROLL => 'Generar planilla',
+            self::PAYROLL_SETTINGS => 'Ajustes de planilla',
+            self::PAYSLIPS_EXCEL => 'Boletas de pago (Excel)',
+            self::EMPLOYEE_SETTINGS => 'Ajustes del empleado',
+        ];
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function names(): array
+    {
+        return array_keys(self::labels());
+    }
+}

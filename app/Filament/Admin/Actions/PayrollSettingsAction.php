@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Models\PayrollSetting;
@@ -29,7 +31,7 @@ class PayrollSettingsAction extends Action
 
         $this
             ->label(__('ui.payroll.settings'))
-            ->visible(fn (): bool => static::permitido('Update:PayrollPeriod'))
+            ->visible(fn (): bool => static::permitido(ActionPermissions::PAYROLL_SETTINGS))
             ->icon('heroicon-o-cog-6-tooth')
             ->color('gray')
             ->modalHeading(__('ui.payroll.settings'))

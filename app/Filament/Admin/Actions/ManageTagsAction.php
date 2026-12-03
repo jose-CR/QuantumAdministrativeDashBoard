@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Models\Tag;
@@ -26,7 +28,7 @@ final class ManageTagsAction
             ->label(__('resources.clients.fields.tags.tags'))
             ->icon('heroicon-o-tag')
             ->color('gray')
-            ->visible(fn (): bool => self::permitido('Update:Tag'))
+            ->visible(fn (): bool => self::permitido(ActionPermissions::MANAGE_TAGS))
             ->modalHeading(__('ui.tags.manage'))
             ->modalDescription(__('ui.tags.manage_help'))
             ->modalSubmitActionLabel(__('ui.tags.save'))

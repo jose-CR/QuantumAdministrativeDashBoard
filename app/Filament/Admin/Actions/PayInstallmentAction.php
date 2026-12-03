@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Exceptions\BusinessRuleException;
@@ -34,7 +36,7 @@ class PayInstallmentAction extends Action
 
         $this
             ->label(__('resources.credits.clients.pay_installment.installment'))
-            ->visible(fn (): bool => static::permitido('Create:PaymentHistory'))
+            ->visible(fn (): bool => static::permitido(ActionPermissions::PAY_INSTALLMENT))
             ->form([
                 Section::make(__('resources.credits.clients.pay_installment.installment'))
                     ->schema([

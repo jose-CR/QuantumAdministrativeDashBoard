@@ -265,6 +265,10 @@ return [
     	'Delete:ClientReference' => 'Delete Client Reference',
     	'DeleteAny:ClientReference' => 'Delete Any Client Reference',
     	'Reorder:ClientReference' => 'Reorder Client Reference',
+
+    	// Permisos propios de cada botón de acción (app/Support/Permissions/ActionPermissions):
+    	// así «adjuntar archivo» no obliga a dar Update:Customer.
+    	...\App\Support\Permissions\ActionPermissions::labels(),
     ],
 
     /*

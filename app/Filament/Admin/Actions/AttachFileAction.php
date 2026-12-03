@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Models\Customer;
@@ -36,7 +38,7 @@ class AttachFileAction extends Action
 
         $this
             ->label(__('ui.attachments.action_title'))
-            ->visible(fn (): bool => static::permitido('Update:Customer'))
+            ->visible(fn (): bool => static::permitido(ActionPermissions::ATTACH_FILE))
             ->icon('heroicon-o-paper-clip')
             ->modalHeading(__('ui.attachments.action_title'))
             ->modalDescription(__('ui.attachments.action_description'))

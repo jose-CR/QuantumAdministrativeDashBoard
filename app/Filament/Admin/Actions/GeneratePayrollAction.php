@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Models\PayrollPeriod;
@@ -31,7 +33,7 @@ class GeneratePayrollAction extends Action
             ->requiresConfirmation()
             ->modalDescription(__('resources.payroll.actions.generate_help'))
             ->visible(fn (PayrollPeriod $record): bool => ! $record->isPaid()
-                && static::permitido('Create:PayrollPeriod'))
+                && static::permitido(ActionPermissions::GENERATE_PAYROLL))
             ->action(function (PayrollPeriod $record): void {
                 $resultado = app(GeneratePayrollService::class)->generate($record);
 

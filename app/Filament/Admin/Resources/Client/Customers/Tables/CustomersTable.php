@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Resources\Client\Customers\Tables;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Admin\Actions\PayInstallmentAction;
 use App\Filament\Admin\Actions\RefinanceCreditAction;
 use App\Models\Customer;
@@ -167,7 +169,7 @@ class CustomersTable
                     Action::make('createCredit')
                         // Mismo permiso que la ficha: sin Create:Credit el alta no se
                         // dibuja ni en la fila del cliente.
-                        ->visible(fn (): bool => auth()->user()?->can('Create:Credit') ?? false)
+                        ->visible(fn (): bool => auth()->user()?->can(ActionPermissions::CREATE_CREDIT) ?? false)
                         ->url(fn (Customer $record): string => route(
                             'filament.admin.resources.credits.loans.create',
                             [

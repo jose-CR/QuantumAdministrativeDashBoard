@@ -2,6 +2,10 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
+use App\Support\Permissions\ActionPermissions;
+
 use App\Models\EmployeeSetting;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -15,6 +19,8 @@ use Filament\Notifications\Notification;
  */
 class EmployeeSettingsAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function getDefaultName(): ?string
     {
         return 'employeeSettings';
@@ -32,7 +38,7 @@ class EmployeeSettingsAction extends Action
             ->modalDescription(__('ui.employees.settings_help'))
             ->modalSubmitActionLabel(__('ui.employees.settings_save'))
             ->modalWidth('lg')
-            ->visible(fn (): bool => auth()->user()?->can('Update:Employee') ?? false)
+            ->visible(fn (): bool => static::permitido(ActionPermissions::EMPLOYEE_SETTINGS))
             ->fillForm(fn (): array => [
                 'salesperson_code_prefix' => EmployeeSetting::salespersonPrefix(),
             ])

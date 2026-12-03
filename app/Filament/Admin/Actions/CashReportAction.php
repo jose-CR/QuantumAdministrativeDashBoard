@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Support\CashReport;
@@ -28,7 +30,7 @@ class CashReportAction extends Action
 
         $this
             ->label(__('ui.cash_report.title'))
-            ->visible(fn (): bool => static::permitido('View:Inflow'))
+            ->visible(fn (): bool => static::permitido(ActionPermissions::CASH_REPORT))
             ->icon('heroicon-o-arrow-down-tray')
             ->modalHeading(__('ui.cash_report.title'))
             ->modalDescription(

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Permissions;
 
 use App\Filament\Admin\Actions\AccountStatementAction;
+use App\Filament\Admin\Actions\AttachFileAction;
 use App\Filament\Admin\Actions\CashReportAction;
 use App\Filament\Admin\Actions\CustomerStatementAction;
 use App\Filament\Admin\Actions\GeneratePayrollAction;
@@ -15,6 +16,7 @@ use App\Models\Customer;
 use App\Models\Inflow;
 use App\Models\PayrollPeriod;
 use App\Models\User;
+use App\Support\Permissions\ActionPermissions;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Livewire\Livewire;
 use Spatie\Permission\PermissionRegistrar;
@@ -73,13 +75,26 @@ class ActionPermissionsTest extends TestCase
     public function test_con_el_permiso_la_accion_aparece(): void
     {
         $usuario = User::factory()->create();
-        $usuario->givePermissionTo('View:Credit');
+        $usuario->givePermissionTo(ActionPermissions::OVERDUE_STATEMENT);
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->actingAs($usuario->fresh());
 
         $this->assertTrue(CustomerStatementAction::overdue()->isVisible());
         $this->assertFalse(CashReportAction::make()->isVisible());
+    }
+
+    public function test_adjuntar_archivo_no_obliga_a_poder_editar_el_cliente(): void
+    {
+        $usuario = User::factory()->create();
+        $usuario->givePermissionTo(ActionPermissions::ATTACH_FILE);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $usuario = $usuario->fresh();
+
+        $this->actingAs($usuario);
+
+        $this->assertTrue(AttachFileAction::make()->isVisible(), 'Con Use:AttachFile se adjunta.');
+        $this->assertFalse($usuario->can('Update:Customer'), 'Y no hace falta poder editar el cliente.');
     }
 
     public function test_el_super_administrador_ve_todas_las_acciones(): void

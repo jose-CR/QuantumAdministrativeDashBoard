@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Services\Reports\CustomerStatementService;
@@ -37,7 +39,7 @@ final class CustomerStatementAction
         return Action::make('estadoDeCuenta')
             ->icon('heroicon-o-document-arrow-down')
             ->color('success')
-            ->visible(fn (): bool => self::permitido('View:Credit'))
+            ->visible(fn (): bool => self::permitido(ActionPermissions::OVERDUE_STATEMENT))
             ->requiresConfirmation()
             ->modalHeading(__('ui.statement.overdue_heading'))
             ->modalDescription(__('ui.statement.overdue_description'))

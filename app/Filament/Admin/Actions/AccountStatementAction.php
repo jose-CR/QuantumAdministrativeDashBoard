@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Models\Customer;
@@ -32,7 +34,7 @@ final class AccountStatementAction
             ->icon('heroicon-o-document-arrow-down')
             ->color('success')
             ->visible(fn (Customer $record): bool => $record->inflows()->exists()
-                && self::permitido('View:Customer'))
+                && self::permitido(ActionPermissions::ACCOUNT_STATEMENT))
             ->requiresConfirmation()
             ->modalHeading(__('ui.statement.heading_customer'))
             ->modalDescription(__('ui.statement.description_customer'))

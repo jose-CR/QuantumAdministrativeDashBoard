@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Support\Permissions\ActionPermissions;
+
 use App\Filament\Concerns\ChecksActionPermission;
 
 use App\Models\PayrollPeriod;
@@ -30,7 +32,7 @@ class PayslipsExcelAction extends Action
 
         $this
             ->label(__('resources.payroll.actions.excel'))
-            ->visible(fn (): bool => static::permitido('View:PayrollPeriod'))
+            ->visible(fn (): bool => static::permitido(ActionPermissions::PAYSLIPS_EXCEL))
             ->icon('heroicon-o-arrow-down-tray')
             ->color('gray')
             ->action(function (PayrollPeriod $record): void {

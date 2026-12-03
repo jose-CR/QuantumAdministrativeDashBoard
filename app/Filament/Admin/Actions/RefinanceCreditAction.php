@@ -2,6 +2,10 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
+use App\Support\Permissions\ActionPermissions;
+
 use App\Exceptions\BusinessRuleException;
 use App\Models\Credit;
 use App\Services\Credits\RefinancingService;
@@ -17,6 +21,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RefinanceCreditAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function getDefaultName(): ?string
     {
         return 'refinance';
@@ -89,7 +95,7 @@ class RefinanceCreditAction extends Action
             ->icon('heroicon-o-arrow-path')
             ->color('warning')
             ->visible(fn (Model $record): bool => $this->resolveCredit($record) !== null
-                && (bool) auth()->user()?->can('Create:Credit'))
+                && (bool) static::permitido(ActionPermissions::REFINANCE_CREDIT))
             ->modalHeading(__('ui.refinance.title'))
             ->modalDescription(__('ui.refinance.description'))
             ->modalSubmitActionLabel('Refinanciar')
