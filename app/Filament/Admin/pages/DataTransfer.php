@@ -2,7 +2,9 @@
 
 namespace App\Filament\Admin\pages;
 
+use App\Filament\Concerns\ChecksActionPermission;
 use App\Filament\Concerns\ChecksPanelPermission;
+use App\Support\Permissions\ActionPermissions;
 
 use App\Filament\Exports\Administration\BanksExporter;
 use App\Filament\Exports\Administration\EmployeesExporter;
@@ -50,6 +52,7 @@ use Livewire\Attributes\Url;
 class DataTransfer extends Page
 {
     use ChecksPanelPermission;
+    use ChecksActionPermission;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
@@ -252,7 +255,14 @@ class DataTransfer extends Page
         $name = $suffix ? "export-{$suffix}-{$key}" : "export-{$key}";
         $label ??= __('models.others.data_transfer_export');
 
+        // El Excel y el CSV son permisos distintos: el CSV es el respaldo que se puede
+        // volver a importar, y no todo el que descarga una planilla debe poder sacarlo.
         $action = ExportAction::make($name)
+            ->visible(fn (): bool => static::permitido(
+                $format === ExportFormat::Csv
+                    ? ActionPermissions::EXPORT_CSV
+                    : ActionPermissions::EXPORT_EXCEL,
+            ))
             ->label($label)
             ->icon($icon ?? Heroicon::OutlinedArrowDownTray)
             ->color('gray')
@@ -282,6 +292,7 @@ class DataTransfer extends Page
     protected function importAction(string $key, array $model): ImportAction
     {
         return ImportAction::make("import-{$key}")
+            ->visible(fn (): bool => static::permitido(ActionPermissions::IMPORT_DATA))
             ->label(__('models.others.data_transfer_import'))
             ->icon(Heroicon::OutlinedArrowUpTray)
             ->modalHeading(__('models.others.data_transfer_import') . ' · ' . $model['label'])

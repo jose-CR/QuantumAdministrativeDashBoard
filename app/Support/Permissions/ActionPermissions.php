@@ -38,6 +38,13 @@ final class ActionPermissions
 
     public const EMPLOYEE_SETTINGS = 'Use:EmployeeSettings';
 
+    /** Transferencia de datos: cada salida y la entrada se marcan por separado. */
+    public const EXPORT_EXCEL = 'Use:ExportExcel';
+
+    public const EXPORT_CSV = 'Use:ExportCsv';
+
+    public const IMPORT_DATA = 'Use:Import';
+
     /**
      * Permiso => etiqueta que se ve en la pantalla de roles.
      *
@@ -58,6 +65,9 @@ final class ActionPermissions
             self::PAYROLL_SETTINGS => 'Ajustes de planilla',
             self::PAYSLIPS_EXCEL => 'Boletas de pago (Excel)',
             self::EMPLOYEE_SETTINGS => 'Ajustes del empleado',
+            self::EXPORT_EXCEL => 'Exportar a Excel',
+            self::EXPORT_CSV => 'Exportar a CSV',
+            self::IMPORT_DATA => 'Importar datos',
         ];
     }
 

@@ -11,6 +11,7 @@ use App\Filament\Admin\Actions\ManageTagsAction;
 use App\Filament\Admin\Actions\PayInstallmentAction;
 use App\Filament\Admin\Actions\PayrollSettingsAction;
 use App\Filament\Admin\Actions\PayslipsExcelAction;
+use App\Filament\Admin\pages\DataTransfer;
 use App\Filament\Admin\Resources\Client\Customers\Pages\ViewCustomer;
 use App\Models\Customer;
 use App\Models\Inflow;
@@ -124,5 +125,33 @@ class ActionPermissionsTest extends TestCase
             ->test(ViewCustomer::class, ['record' => $cliente->getRouteKey()])
             ->assertOk()
             ->assertActionHidden('createCredit');
+    }
+
+    public function test_la_transferencia_separa_excel_csv_e_importar(): void
+    {
+        $usuario = User::factory()->create();
+        $usuario->givePermissionTo([
+            'View:DataTransfer',
+            ActionPermissions::EXPORT_EXCEL,
+        ]);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Livewire::actingAs($usuario->fresh())
+            ->test(DataTransfer::class)
+            ->assertOk()
+            // Con solo el permiso de Excel: se monta la acción de Excel y no la de
+            // CSV ni la de importar (las etiquetas «Excel»/«CSV» aparecen en otros
+            // textos de la pantalla, así que se afirma por nombre de acción).
+            ->assertSee("export-customers", escape: false)
+            ->assertDontSee("export-csv-customers", escape: false)
+            ->assertDontSee("import-customers", escape: false);
+
+        $usuario->givePermissionTo(ActionPermissions::EXPORT_CSV);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Livewire::actingAs($usuario->fresh())
+            ->test(DataTransfer::class)
+            ->assertSee("export-csv-customers", escape: false)
+            ->assertDontSee("import-customers", escape: false);
     }
 }
