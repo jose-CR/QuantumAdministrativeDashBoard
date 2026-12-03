@@ -46,7 +46,12 @@ class AttachmentUploadBatch extends Model
     public function placeLabels(): array
     {
         return collect($this->places ?? [])
-            ->pluck('label')
+            ->map(function (array $lugar): string {
+                $etiqueta = (string) ($lugar['label'] ?? '');
+                $nombre = (string) ($lugar['name'] ?? '');
+
+                return trim($etiqueta . ($nombre !== '' ? ' · ' . $nombre : ''));
+            })
             ->filter()
             ->unique()
             ->values()

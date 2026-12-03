@@ -140,7 +140,24 @@ class AttachmentUploadNotificationTest extends TestCase
 
         $this->assertSame($vendedor->name, $grupo->uploader_name);
         $this->assertSame(1, $grupo->count);
-        $this->assertSame([__('ui.notifications.places.customer')], $grupo->placeLabels());
+        $this->assertSame(
+            [__('ui.notifications.places.customer') . ' · ' . $cliente->full_name],
+            $grupo->placeLabels(),
+        );
+    }
+
+    public function test_el_aviso_dice_de_que_cliente_es_la_foto(): void
+    {
+        $vendedor = $this->ventas();
+        $admin = $this->admin();
+        $cliente = \App\Models\Customer::factory()->create(['full_name' => 'María de los Ángeles López']);
+
+        $this->subirImagen($vendedor, 'cliente.jpg', $cliente);
+
+        $cuerpo = $admin->notifications()->first()->data['body'];
+
+        $this->assertStringContainsString('María de los Ángeles López', $cuerpo);
+        $this->assertStringContainsString(__('ui.notifications.places.customer'), $cuerpo);
     }
 
     public function test_la_imagen_guarda_quien_la_subio(): void

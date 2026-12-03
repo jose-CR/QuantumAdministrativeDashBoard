@@ -2,8 +2,13 @@
 
 namespace App\Services\Notifications;
 
+use App\Models\Article;
+use App\Models\ArticleUnit;
 use App\Models\Attachment;
 use App\Models\AttachmentUploadBatch;
+use App\Models\Credit;
+use App\Models\Customer;
+use App\Models\Installment;
 use App\Models\Inflow;
 use App\Models\Outflow;
 use App\Models\User;
@@ -114,23 +119,46 @@ class AttachmentUploadNotifier
     }
 
     /**
-     * @param  array<int, array{type: string, label: string}>  $places
-     * @return array<int, array{type: string, label: string}>
+     * @param  array<int, array{type: string, label: string, name?: string|null}>  $places
+     * @return array<int, array{type: string, label: string, name: string|null}>
      */
     private function mergePlace(array $places, Attachment $attachment): array
     {
         $nuevo = [
             'type' => $this->tipoDeLugar($attachment),
             'label' => $this->etiquetaDeLugar($attachment),
+            // El taller necesita saber de quién es la foto, no solo en qué pantalla
+            // se subió.
+            'name' => $this->nombreDelDuenio($attachment),
         ];
 
-        $existe = collect($places)->contains(fn (array $lugar): bool => $lugar['type'] === $nuevo['type']);
+        $existe = collect($places)->contains(
+            fn (array $lugar): bool => $lugar['type'] === $nuevo['type']
+                && ($lugar['name'] ?? null) === $nuevo['name'],
+        );
 
         if (! $existe) {
             $places[] = $nuevo;
         }
 
         return $places;
+    }
+
+    /**
+     * Nombre legible del registro al que cuelga la foto (el cliente, el artículo…).
+     */
+    private function nombreDelDuenio(Attachment $attachment): ?string
+    {
+        $duenio = $attachment->attachable;
+
+        return match (true) {
+            $duenio instanceof Customer => $duenio->full_name,
+            $duenio instanceof Credit => trim('#'.$duenio->getKey().' · '.($duenio->client?->full_name ?? '')),
+            $duenio instanceof Installment => trim(($duenio->credit?->client?->full_name ?? '')),
+            $duenio instanceof ArticleUnit => trim($duenio->article?->name ?? ''),
+            $duenio instanceof Article => $duenio->name,
+            default => null,
+        };
     }
 
     private function tipoDeLugar(Attachment $attachment): string
