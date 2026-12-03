@@ -3,9 +3,11 @@
 namespace App\Services\Reports;
 
 use App\Models\Credit;
+use App\Models\Tag;
 use App\Models\Customer;
 use App\Support\ElSalvadorCatalogo;
 use App\Support\PythonBinary;
+use App\Support\TagTypes;
 use App\Support\TempWorkspace;
 use Illuminate\Support\Collection;
 use RuntimeException;
@@ -26,11 +28,51 @@ final class CustomerStatementService
      */
     public function overdueCredits(): Collection
     {
+        $empresa = $this->companyTagId();
+
         return Credit::query()
             ->overdue()
             ->with(['customer.tags'])
+            // Los créditos de empresas no van en el informe de personas: se reconocen
+            // por la etiqueta del cliente (config quantum.statement.company_tag).
+            ->when($empresa, fn ($query) => $query->whereDoesntHave(
+                'customer.tags',
+                fn ($tags) => $tags->where('tags.id', $empresa),
+            ))
             ->orderByDesc('pending_balance')
             ->get();
+    }
+
+    /**
+     * Id de la etiqueta que marca a las empresas. Null si no existe (no se filtra).
+     */
+    private function companyTagId(): ?int
+    {
+        $nombre = trim((string) config('quantum.statement.company_tag', 'Empresa'));
+
+        if ($nombre === '') {
+            return null;
+        }
+
+        // El nombre se guarda como JSON traducible o como texto, según el origen de la
+        // etiqueta: se comparan las dos formas en PHP, que es lo único que las une sin
+        // pelearse con los tipos de Postgres.
+        $buscado = mb_strtolower($nombre);
+
+        return Tag::query()
+            ->where('type', TagTypes::CUSTOMER)
+            ->get(['id', 'name'])
+            ->first(function (Tag $tag) use ($buscado): bool {
+                $nombreTag = (string) $tag->name;
+
+                // Si el nombre quedó como {"es":"Empresa"}, se lee el español.
+                if (str_starts_with(trim($nombreTag), '{')) {
+                    $partes = json_decode($nombreTag, true) ?: [];
+                    $nombreTag = (string) ($partes['es'] ?? reset($partes) ?? $nombreTag);
+                }
+
+                return trim(mb_strtolower($nombreTag)) === $buscado;
+            })?->id;
     }
 
     /**

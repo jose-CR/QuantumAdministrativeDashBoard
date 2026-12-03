@@ -33,6 +33,15 @@ return [
     'currency' => 'USD',
 
     /*
+     * Informe de créditos vencidos: la etiqueta que marca a un cliente como EMPRESA.
+     * Esos créditos se excluyen del estado de cuenta de personas. Se compara contra el
+     * nombre de la etiqueta de cliente; si no existe, el informe no filtra nada.
+     */
+    'statement' => [
+        'company_tag' => 'Empresa',
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Python
     |--------------------------------------------------------------------------

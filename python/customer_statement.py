@@ -131,6 +131,12 @@ def nombre_hoja(indice, nombre):
 
 
 def hoja_resumen(libro, datos):
+    """Índice de clientes, agrupado por vendedor.
+
+    El número de cada fila es el de la hoja del cliente (el orden del payload), así los
+    enlaces siguen funcionando aunque la fila se muestre en otro grupo. Cada vendedor
+    lleva su subtotal y al final va el total general.
+    """
     hoja = libro.create_sheet("Resumen", 0)
     hoja.sheet_properties.tabColor = "C00000"
 
@@ -139,10 +145,12 @@ def hoja_resumen(libro, datos):
     }.items():
         hoja.column_dimensions[columna].width = ancho
 
-    fila = banda(hoja, 1, "QUANTUM · Estados de cuenta por cliente", 11)
+    total_vencido = sum(c["resumen"]["saldo_vencido"] for c in datos["clientes"])
+
+    banda(hoja, 1, "QUANTUM · Estados de cuenta por cliente", 11)
     hoja.cell(row=2, column=1, value=(
         f"Generado el {datos['generado']} · {len(datos['clientes'])} cliente(s) · "
-        f"saldo vencido ${sum(c['resumen']['saldo_vencido'] for c in datos['clientes']):,.2f}"
+        f"saldo vencido ${total_vencido:,.2f}"
     )).font = Font(size=9, italic=True, color="7F7F7F")
 
     fila = 4
@@ -151,52 +159,87 @@ def hoja_resumen(libro, datos):
         "Saldo", "Cuotas", "Vencidas", "Vendedor",
     ])
 
-    totales = {clave: 0 for clave in ("total", "pagado", "saldo", "cuotas", "vencidas", "saldo_vencido")}
-
+    # Se conserva el índice original de cada cuenta: es el número de su hoja.
+    grupos = {}
     for indice, cuenta in enumerate(datos["clientes"], start=1):
-        cliente = cuenta["cliente"]
-        resumen = cuenta["resumen"]
+        clave = cuenta.get("vendedor") or "Sin vendedor"
+        grupos.setdefault(clave, []).append((indice, cuenta))
 
-        valores = [
-            indice, cliente["nombre"], cliente["documento"], cliente["telefono"],
-            resumen["creditos"], resumen["total"], resumen["pagado"], resumen["saldo"],
-            resumen["cuotas"], resumen["vencidas"], cuenta.get("vendedor") or "Sin vendedor",
-        ]
+    # Vendedor con más vencido primero; «Sin vendedor» siempre al final.
+    orden = sorted(
+        grupos.items(),
+        key=lambda par: (
+            par[0] == "Sin vendedor",
+            -sum(c["resumen"]["saldo_vencido"] for _, c in par[1]),
+        ),
+    )
 
-        for columna, valor in enumerate(valores, start=1):
-            celda = hoja.cell(row=fila, column=columna, value=valor)
-            celda.border = Border(bottom=BORDE)
-            if columna in (6, 7, 8):
-                celda.number_format = DINERO
-            if columna in (1, 5, 9, 10):
-                celda.alignment = Alignment(horizontal="center")
-            if indice % 2 == 0:
-                celda.fill = PatternFill("solid", fgColor=GRIS)
+    claves = ("total", "pagado", "saldo", "cuotas", "vencidas", "saldo_vencido")
+    totales = {clave: 0 for clave in claves}
 
-        enlace = hoja.cell(row=fila, column=2)
-        enlace.hyperlink = f"#'{nombre_hoja(indice, cliente['nombre'])}'!A1"
-        enlace.font = Font(color="0563C1", underline="single", bold=True)
+    def escribir_monto(fila_actual, etiqueta, valores, color_fondo, color_texto="000000"):
+        hoja.cell(row=fila_actual, column=2, value=etiqueta).font = Font(bold=True, color=color_texto)
+        for columna in (1, 3, 4, 5, 9, 10, 11):
+            celda = hoja.cell(row=fila_actual, column=columna)
+            celda.fill = PatternFill("solid", fgColor=color_fondo)
+        for columna, clave in ((6, "total"), (7, "pagado"), (8, "saldo")):
+            celda = hoja.cell(row=fila_actual, column=columna, value=round(valores[clave], 2))
+            celda.font = Font(bold=True, color=color_texto)
+            celda.number_format = DINERO
+            celda.fill = PatternFill("solid", fgColor=color_fondo)
+        for columna, clave in ((9, "cuotas"), (10, "vencidas")):
+            celda = hoja.cell(row=fila_actual, column=columna, value=valores[clave])
+            celda.font = Font(bold=True, color="C00000" if clave == "vencidas" and valores[clave] else color_texto)
+            celda.alignment = Alignment(horizontal="center")
+            celda.fill = PatternFill("solid", fgColor=color_fondo)
 
-        if resumen["vencidas"]:
-            hoja.cell(row=fila, column=10).font = Font(bold=True, color="C00000")
+    for vendedor, filas in orden:
+        vencido_grupo = sum(c["resumen"]["saldo_vencido"] for _, c in filas)
+        fila = banda(
+            hoja, fila,
+            f"VENDEDOR · {vendedor}   —   {len(filas)} cliente(s) · vencido ${vencido_grupo:,.2f}",
+            11, color="4472C4", alto=18,
+        )
 
-        for clave in totales:
-            totales[clave] += resumen[clave]
+        subtotal = {clave: 0 for clave in claves}
 
+        for indice, cuenta in filas:
+            cliente = cuenta["cliente"]
+            resumen = cuenta["resumen"]
+
+            valores = [
+                indice, cliente["nombre"], cliente["documento"], cliente["telefono"],
+                resumen["creditos"], resumen["total"], resumen["pagado"], resumen["saldo"],
+                resumen["cuotas"], resumen["vencidas"], vendedor,
+            ]
+
+            for columna, valor in enumerate(valores, start=1):
+                celda = hoja.cell(row=fila, column=columna, value=valor)
+                celda.border = Border(bottom=BORDE)
+                if columna in (6, 7, 8):
+                    celda.number_format = DINERO
+                if columna in (1, 5, 9, 10):
+                    celda.alignment = Alignment(horizontal="center")
+
+            enlace = hoja.cell(row=fila, column=2)
+            enlace.hyperlink = f"#'{nombre_hoja(indice, cliente['nombre'])}'!A1"
+            enlace.font = Font(color="0563C1", underline="single", bold=True)
+
+            if resumen["vencidas"]:
+                hoja.cell(row=fila, column=10).font = Font(bold=True, color="C00000")
+
+            for clave in claves:
+                subtotal[clave] += resumen[clave]
+                totales[clave] += resumen[clave]
+
+            fila += 1
+
+        escribir_monto(fila, f"Subtotal {vendedor}", subtotal, AZUL_CLARO)
         fila += 1
 
-    hoja.cell(row=fila, column=2, value="TOTAL").font = Font(bold=True)
-    for columna, clave in ((6, "total"), (7, "pagado"), (8, "saldo")):
-        celda = hoja.cell(row=fila, column=columna, value=round(totales[clave], 2))
-        celda.font = Font(bold=True)
-        celda.number_format = DINERO
-    for columna, clave in ((9, "cuotas"), (10, "vencidas")):
-        celda = hoja.cell(row=fila, column=columna, value=totales[clave])
-        celda.font = Font(bold=True, color="C00000" if clave == "vencidas" else "000000")
-        celda.alignment = Alignment(horizontal="center")
+    escribir_monto(fila, "TOTAL GENERAL", totales, "D9D9D9")
 
     hoja.freeze_panes = "A5"
-    hoja.auto_filter.ref = f"A4:K{fila - 1}"
 
     return hoja
 
