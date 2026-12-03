@@ -1,0 +1,113 @@
+<?php
+
+namespace Tests\Feature\Permissions;
+
+use App\Filament\Admin\Actions\AccountStatementAction;
+use App\Filament\Admin\Actions\CashReportAction;
+use App\Filament\Admin\Actions\CustomerStatementAction;
+use App\Filament\Admin\Actions\GeneratePayrollAction;
+use App\Filament\Admin\Actions\ManageTagsAction;
+use App\Filament\Admin\Actions\PayInstallmentAction;
+use App\Filament\Admin\Actions\PayrollSettingsAction;
+use App\Filament\Admin\Actions\PayslipsExcelAction;
+use App\Filament\Admin\Resources\Client\Customers\Pages\ViewCustomer;
+use App\Models\Customer;
+use App\Models\Inflow;
+use App\Models\PayrollPeriod;
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Livewire\Livewire;
+use Spatie\Permission\PermissionRegistrar;
+use Tests\TestCase;
+
+/**
+ * Los botones de acción del panel (los de app/Filament/Admin/Actions, más el alta de
+ * crédito de la ficha del cliente) no se dibujan si el usuario no tiene el permiso.
+ *
+ * Filament no pregunta por permisos al pintar una Action, así que un rol sin la casilla
+ * marcada seguía viendo el botón y podía abrir el formulario.
+ */
+class ActionPermissionsTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    /** @return array<string, array{0: callable}> */
+    private function acciones(): array
+    {
+        return [
+            'créditos vencidos' => [fn () => CustomerStatementAction::overdue()],
+            'reporte de caja' => [fn () => CashReportAction::make()],
+            'pagar cuota' => [fn () => PayInstallmentAction::make()],
+            'etiquetas' => [fn () => ManageTagsAction::make('customer')],
+            'ajustes de planilla' => [fn () => PayrollSettingsAction::make()],
+            'boletas' => [fn () => PayslipsExcelAction::make()],
+            'estado de cuenta' => [fn () => AccountStatementAction::make()->record(
+                // El botón solo existe si el cliente ya tiene algo cobrado.
+                Customer::factory()->has(Inflow::factory())->create(),
+            )],
+            'generar planilla' => [fn () => GeneratePayrollAction::make()->record($this->planilla())],
+        ];
+    }
+
+    private function planilla(): PayrollPeriod
+    {
+        return PayrollPeriod::create([
+            'label' => '2026-12 · primera quincena',
+            'start_date' => '2026-12-01',
+            'end_date' => '2026-12-15',
+            'payment_date' => '2026-12-15',
+            'type' => 'first',
+            'status' => 'draft',
+        ]);
+    }
+
+    public function test_sin_permisos_no_se_ve_ninguna_accion(): void
+    {
+        $this->actingAs(User::factory()->create());
+
+        foreach ($this->acciones() as $nombre => [$accion]) {
+            $this->assertFalse($accion()->isVisible(), "Se veía la acción «{$nombre}» sin permiso.");
+        }
+    }
+
+    public function test_con_el_permiso_la_accion_aparece(): void
+    {
+        $usuario = User::factory()->create();
+        $usuario->givePermissionTo('View:Credit');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $this->actingAs($usuario->fresh());
+
+        $this->assertTrue(CustomerStatementAction::overdue()->isVisible());
+        $this->assertFalse(CashReportAction::make()->isVisible());
+    }
+
+    public function test_el_super_administrador_ve_todas_las_acciones(): void
+    {
+        $this->actingAs($this->admin());
+
+        foreach ($this->acciones() as $nombre => [$accion]) {
+            $this->assertTrue($accion()->isVisible(), "El super admin no veía la acción «{$nombre}».");
+        }
+    }
+
+    public function test_el_alta_de_credito_no_aparece_en_la_ficha_sin_permiso(): void
+    {
+        $cliente = Customer::factory()->create();
+
+        $this->actingAs(User::factory()->create())
+            ->get("/admin/client/customers/{$cliente->id}")
+            ->assertForbidden();
+
+        // Un usuario que sí puede ver la ficha, pero no crear créditos: el botón no
+        // se dibuja aunque el resto de la ficha funcione.
+        $usuario = User::factory()->create();
+        $usuario->givePermissionTo(['ViewAny:Customer', 'View:Customer']);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        Livewire::actingAs($usuario->fresh())
+            ->test(ViewCustomer::class, ['record' => $cliente->getRouteKey()])
+            ->assertOk()
+            ->assertActionHidden('createCredit');
+    }
+}

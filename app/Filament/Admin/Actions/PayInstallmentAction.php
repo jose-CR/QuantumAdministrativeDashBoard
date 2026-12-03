@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Exceptions\BusinessRuleException;
 use App\Models\Bank;
 use App\Models\Credit;
@@ -19,6 +21,8 @@ use InvalidArgumentException;
 
 class PayInstallmentAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function make(?string $name = null): static
     {
         return parent::make($name ?? 'payInstallment');
@@ -30,6 +34,7 @@ class PayInstallmentAction extends Action
 
         $this
             ->label(__('resources.credits.clients.pay_installment.installment'))
+            ->visible(fn (): bool => static::permitido('Create:PaymentHistory'))
             ->form([
                 Section::make(__('resources.credits.clients.pay_installment.installment'))
                     ->schema([

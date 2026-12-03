@@ -23,6 +23,9 @@ class ViewCustomer extends ViewRecord
             PayInstallmentAction::make(),
             RefinanceCreditAction::make(),
             Action::make('createCredit')
+                // Sin Create:Credit el botón no se dibuja: el rol de ventas podía
+                // abrir el alta de un crédito desde la ficha aunque no tuviera permiso.
+                ->visible(fn (): bool => auth()->user()?->can('Create:Credit') ?? false)
                 ->url(fn (Customer $record): string => route(
                     'filament.admin.resources.credits.loans.create',
                     [

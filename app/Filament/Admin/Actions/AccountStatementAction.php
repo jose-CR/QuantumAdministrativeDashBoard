@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Models\Customer;
 use App\Services\Reports\AccountStatementService;
 use App\Support\PythonBinary;
@@ -21,13 +23,16 @@ use Symfony\Component\Process\Process;
  */
 final class AccountStatementAction
 {
+    use ChecksActionPermission;
+
     public static function make(): Action
     {
         return Action::make('estadoDeCuenta')
             ->label(__('ui.statement.customer_excel'))
             ->icon('heroicon-o-document-arrow-down')
             ->color('success')
-            ->visible(fn (Customer $record): bool => $record->inflows()->exists())
+            ->visible(fn (Customer $record): bool => $record->inflows()->exists()
+                && self::permitido('View:Customer'))
             ->requiresConfirmation()
             ->modalHeading(__('ui.statement.heading_customer'))
             ->modalDescription(__('ui.statement.description_customer'))

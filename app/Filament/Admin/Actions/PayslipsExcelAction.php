@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Models\PayrollPeriod;
 use App\Services\Payroll\PayslipExcelService;
 use Filament\Actions\Action;
@@ -15,6 +17,8 @@ use Illuminate\Support\Facades\URL;
  */
 class PayslipsExcelAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function getDefaultName(): ?string
     {
         return 'payslipsExcel';
@@ -26,6 +30,7 @@ class PayslipsExcelAction extends Action
 
         $this
             ->label(__('resources.payroll.actions.excel'))
+            ->visible(fn (): bool => static::permitido('View:PayrollPeriod'))
             ->icon('heroicon-o-arrow-down-tray')
             ->color('gray')
             ->action(function (PayrollPeriod $record): void {

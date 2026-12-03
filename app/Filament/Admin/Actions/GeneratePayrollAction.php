@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Models\PayrollPeriod;
 use App\Services\Payroll\GeneratePayrollService;
 use Filament\Actions\Action;
@@ -12,6 +14,8 @@ use Filament\Notifications\Notification;
  */
 class GeneratePayrollAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function getDefaultName(): ?string
     {
         return 'generatePayroll';
@@ -26,7 +30,8 @@ class GeneratePayrollAction extends Action
             ->icon('heroicon-o-document-plus')
             ->requiresConfirmation()
             ->modalDescription(__('resources.payroll.actions.generate_help'))
-            ->visible(fn (PayrollPeriod $record): bool => ! $record->isPaid())
+            ->visible(fn (PayrollPeriod $record): bool => ! $record->isPaid()
+                && static::permitido('Create:PayrollPeriod'))
             ->action(function (PayrollPeriod $record): void {
                 $resultado = app(GeneratePayrollService::class)->generate($record);
 

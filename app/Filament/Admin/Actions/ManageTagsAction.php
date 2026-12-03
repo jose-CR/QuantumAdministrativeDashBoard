@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Models\Tag;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TagsInput;
@@ -16,12 +18,15 @@ use Illuminate\Database\Eloquent\Model;
  */
 final class ManageTagsAction
 {
+    use ChecksActionPermission;
+
     public static function make(string $type): Action
     {
         return Action::make('etiquetas')
             ->label(__('resources.clients.fields.tags.tags'))
             ->icon('heroicon-o-tag')
             ->color('gray')
+            ->visible(fn (): bool => self::permitido('Update:Tag'))
             ->modalHeading(__('ui.tags.manage'))
             ->modalDescription(__('ui.tags.manage_help'))
             ->modalSubmitActionLabel(__('ui.tags.save'))

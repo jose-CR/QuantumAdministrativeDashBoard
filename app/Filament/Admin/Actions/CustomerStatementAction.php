@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Services\Reports\CustomerStatementService;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -17,6 +19,8 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
  */
 final class CustomerStatementAction
 {
+    use ChecksActionPermission;
+
     public static function overdue(): Action
     {
         return self::base()
@@ -33,6 +37,7 @@ final class CustomerStatementAction
         return Action::make('estadoDeCuenta')
             ->icon('heroicon-o-document-arrow-down')
             ->color('success')
+            ->visible(fn (): bool => self::permitido('View:Credit'))
             ->requiresConfirmation()
             ->modalHeading(__('ui.statement.overdue_heading'))
             ->modalDescription(__('ui.statement.overdue_description'))

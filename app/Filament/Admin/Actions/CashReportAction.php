@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Support\CashReport;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
@@ -11,6 +13,8 @@ use Illuminate\Support\Facades\URL;
 
 class CashReportAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function getDefaultName(): ?string
     {
         return 'cashReport';
@@ -24,6 +28,7 @@ class CashReportAction extends Action
 
         $this
             ->label(__('ui.cash_report.title'))
+            ->visible(fn (): bool => static::permitido('View:Inflow'))
             ->icon('heroicon-o-arrow-down-tray')
             ->modalHeading(__('ui.cash_report.title'))
             ->modalDescription(

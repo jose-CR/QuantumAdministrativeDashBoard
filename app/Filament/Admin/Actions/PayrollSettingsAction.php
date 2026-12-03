@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\Actions;
 
+use App\Filament\Concerns\ChecksActionPermission;
+
 use App\Models\PayrollSetting;
 use Filament\Actions\Action;
 use Filament\Forms\Components\TextInput;
@@ -14,6 +16,8 @@ use Filament\Schemas\Components\Text;
  */
 class PayrollSettingsAction extends Action
 {
+    use ChecksActionPermission;
+
     public static function getDefaultName(): ?string
     {
         return 'payrollSettings';
@@ -25,6 +29,7 @@ class PayrollSettingsAction extends Action
 
         $this
             ->label(__('ui.payroll.settings'))
+            ->visible(fn (): bool => static::permitido('Update:PayrollPeriod'))
             ->icon('heroicon-o-cog-6-tooth')
             ->color('gray')
             ->modalHeading(__('ui.payroll.settings'))
