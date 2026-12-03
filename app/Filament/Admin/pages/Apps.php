@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\pages;
 
+use App\Filament\Concerns\ChecksPanelPermission;
+
 use App\Support\Apps\AppCatalog;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
@@ -17,6 +19,8 @@ use BackedEnum;
  */
 class Apps extends Page
 {
+    use ChecksPanelPermission;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedSquares2x2;
 
     protected static ?string $slug = 'apps';

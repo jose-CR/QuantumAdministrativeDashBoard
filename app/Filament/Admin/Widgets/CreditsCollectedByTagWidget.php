@@ -2,7 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
-use App\Filament\Concerns\ChecksWidgetPermission;
+use App\Filament\Concerns\ChecksPanelPermission;
 use App\Support\Credits\CreditsMonthSummary;
 use Filament\Actions\Action;
 use Filament\Tables\Columns\TextColumn;
@@ -17,7 +17,7 @@ use Illuminate\Support\Carbon;
  */
 class CreditsCollectedByTagWidget extends TableWidget
 {
-    use ChecksWidgetPermission;
+    use ChecksPanelPermission;
 
     use InteractsWithPageFilters;
 

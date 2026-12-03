@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\pages;
 
+use App\Filament\Concerns\ChecksPanelPermission;
+
 use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
@@ -19,6 +21,8 @@ use Filament\Schemas\Schema;
 
 class Dashboard extends BaseDashboard
 {
+    use ChecksPanelPermission;
+
     use HasFiltersForm;
 
     /**

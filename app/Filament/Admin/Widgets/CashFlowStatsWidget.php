@@ -2,7 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
-use App\Filament\Concerns\ChecksWidgetPermission;
+use App\Filament\Concerns\ChecksPanelPermission;
 use App\Models\Inflow;
 use App\Models\Outflow;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 
 class CashFlowStatsWidget extends StatsOverviewWidget
 {
-    use ChecksWidgetPermission;
+    use ChecksPanelPermission;
 
     use InteractsWithPageFilters;
 

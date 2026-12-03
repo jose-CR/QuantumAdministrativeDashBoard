@@ -2,6 +2,8 @@
 
 namespace App\Filament\Admin\pages;
 
+use App\Filament\Concerns\ChecksPanelPermission;
+
 use App\Filament\Exports\Administration\BanksExporter;
 use App\Filament\Exports\Administration\EmployeesExporter;
 use App\Filament\Exports\Credits\InstallmentsExporter;
@@ -47,6 +49,8 @@ use Livewire\Attributes\Url;
  */
 class DataTransfer extends Page
 {
+    use ChecksPanelPermission;
+
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedArrowsRightLeft;
 
     protected static ?string $slug = 'data';

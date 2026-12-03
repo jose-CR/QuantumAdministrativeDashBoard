@@ -2,6 +2,9 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Filament\Admin\pages\Apps;
+use App\Filament\Admin\pages\Dashboard;
+use App\Filament\Admin\pages\DataTransfer;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
 use App\Filament\Admin\Widgets\CashFlowStatsWidget;
 use App\Filament\Admin\Widgets\CashInvoicesWidget;
@@ -16,12 +19,13 @@ use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /**
- * Los widgets del tablero se ocultan con sus permisos (`View:NombreDelWidget`).
+ * Widgets y páginas se ocultan con su permiso de Shield (`View:<Clase>`).
  *
- * Filament deja `canView()` en true; sin la comprobación, un usuario con los módulos
- * desmarcados seguía viendo todas las tarjetas del tablero.
+ * Filament deja `Widget::canView()` y `Page::canAccess()` en true; sin la comprobación,
+ * un usuario con los módulos desmarcados seguía viendo las tarjetas del tablero y
+ * podía entrar a las páginas propias.
  */
-class WidgetPermissionsTest extends TestCase
+class PanelPermissionsTest extends TestCase
 {
     use DatabaseTransactions;
 
@@ -69,6 +73,38 @@ class WidgetPermissionsTest extends TestCase
 
         foreach ($this->widgets() as $widget) {
             $this->assertTrue($widget::canView(), "El super admin no veía {$widget}.");
+        }
+    }
+
+    /** @return array<int, class-string> */
+    private function paginas(): array
+    {
+        return [Dashboard::class, Apps::class, DataTransfer::class];
+    }
+
+    public function test_las_paginas_respetan_sus_permisos(): void
+    {
+        $usuario = User::factory()->create();
+        $this->actingAs($usuario);
+
+        foreach ($this->paginas() as $pagina) {
+            $this->assertFalse($pagina::canAccess(), "Se entraba a {$pagina} sin permiso.");
+        }
+
+        $usuario->givePermissionTo('View:Apps');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->actingAs($usuario->fresh());
+
+        $this->assertTrue(Apps::canAccess());
+        $this->assertFalse(DataTransfer::canAccess());
+    }
+
+    public function test_el_super_administrador_entra_a_las_paginas(): void
+    {
+        $this->actingAs($this->admin());
+
+        foreach ($this->paginas() as $pagina) {
+            $this->assertTrue($pagina::canAccess(), "El super admin no entraba a {$pagina}.");
         }
     }
 }

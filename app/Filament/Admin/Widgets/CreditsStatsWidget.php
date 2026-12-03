@@ -2,7 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
-use App\Filament\Concerns\ChecksWidgetPermission;
+use App\Filament\Concerns\ChecksPanelPermission;
 use App\Models\Credit;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
@@ -12,7 +12,7 @@ use Illuminate\Support\Number;
 
 class CreditsStatsWidget extends StatsOverviewWidget
 {
-    use ChecksWidgetPermission;
+    use ChecksPanelPermission;
 
     use InteractsWithPageFilters;
 

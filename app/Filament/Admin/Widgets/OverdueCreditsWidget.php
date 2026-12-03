@@ -2,7 +2,7 @@
 
 namespace App\Filament\Admin\Widgets;
 
-use App\Filament\Concerns\ChecksWidgetPermission;
+use App\Filament\Concerns\ChecksPanelPermission;
 use App\Filament\Admin\Actions\CustomerStatementAction;
 use App\Filament\Admin\Resources\Client\Customers\CustomerResource;
 use App\Filament\Admin\Resources\Credits\Loans\LoansResource;
@@ -24,7 +24,7 @@ use Illuminate\Support\Carbon;
  */
 class OverdueCreditsWidget extends TableWidget
 {
-    use ChecksWidgetPermission;
+    use ChecksPanelPermission;
 
     protected static ?int $sort = 5;
 
