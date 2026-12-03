@@ -469,4 +469,32 @@ return [
         'delete_title' => 'Delete this attachment?',
         'delete_description' => 'The file is removed and cannot be restored.',
     ],
+
+    'notifications' => [
+        'cluster' => 'Notifications',
+        'history' => 'Notification history',
+        'history_help' => 'Everything the panel was told about, even if it was removed from the bell.',
+        'uploads_one' => ':name uploaded an image',
+        'uploads_many' => ':name uploaded :count images',
+        'see_history' => 'See history',
+        'uploads_unknown_place' => 'Unknown place',
+        'columns' => [
+            'when' => 'When',
+            'uploader' => 'Uploaded by',
+            'count' => 'Images',
+            'place' => 'Where',
+            'notified' => 'Notified',
+        ],
+        'notified_yes' => 'Notified',
+        'notified_no' => 'Not notified',
+        'places' => [
+            'customer' => 'Customer record',
+            'credit' => 'Loan',
+            'installment' => 'Installment',
+            'article' => 'Article',
+            'article_unit' => 'Inventory unit',
+            'gallery' => 'Gallery',
+            'other' => 'Other',
+        ],
+    ],
 ];

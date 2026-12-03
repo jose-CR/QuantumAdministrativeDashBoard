@@ -469,4 +469,32 @@ return [
         'delete_title' => '¿Eliminar este adjunto?',
         'delete_description' => 'Se borra el archivo y no se puede recuperar.',
     ],
+
+    'notifications' => [
+        'cluster' => 'Notificaciones',
+        'history' => 'Historial de avisos',
+        'history_help' => 'Todo lo que se avisó al panel, aunque se haya borrado de la campana.',
+        'uploads_one' => ':name subió una imagen',
+        'uploads_many' => ':name subió :count imágenes',
+        'see_history' => 'Ver historial',
+        'uploads_unknown_place' => 'Sin ubicación conocida',
+        'columns' => [
+            'when' => 'Cuándo',
+            'uploader' => 'Quién subió',
+            'count' => 'Imágenes',
+            'place' => 'Dónde',
+            'notified' => 'Avisado',
+        ],
+        'notified_yes' => 'Avisado',
+        'notified_no' => 'Sin avisar',
+        'places' => [
+            'customer' => 'Ficha del cliente',
+            'credit' => 'Crédito',
+            'installment' => 'Cuota',
+            'article' => 'Artículo',
+            'article_unit' => 'Unidad de inventario',
+            'gallery' => 'Galería',
+            'other' => 'Otro',
+        ],
+    ],
 ];

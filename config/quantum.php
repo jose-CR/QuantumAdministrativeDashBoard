@@ -42,6 +42,19 @@ return [
     ],
 
     /*
+     * Avisos al panel cuando alguien de ventas sube fotos.
+     *
+     * `sales_role` es el rol que dispara el aviso; `recipient_roles` los que lo
+     * reciben (el que subió nunca se avisa a sí mismo); `group_minutes` es la ventana
+     * en la que varias subidas cuentan como una sola.
+     */
+    'notifications' => [
+        'sales_role' => 'ventas',
+        'recipient_roles' => ['super_admin', 'Administrativo'],
+        'group_minutes' => 5,
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Python
     |--------------------------------------------------------------------------

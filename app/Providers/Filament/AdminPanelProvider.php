@@ -48,6 +48,11 @@ class AdminPanelProvider extends PanelProvider
                 'primary' => Color::Violet,
             ])
             ->discoverResources(in: app_path('Filament/Admin/Resources'), for: 'App\Filament\Admin\Resources')
+            // Los clústeres viven aparte: agrupan pantallas de un mismo tema (hoy, el
+            // historial de notificaciones) bajo una entrada propia en la navegación.
+            ->discoverClusters(in: app_path('Filament/Admin/Clusters'), for: 'App\Filament\Admin\Clusters')
+            ->discoverResources(in: app_path('Filament/Admin/Clusters'), for: 'App\Filament\Admin\Clusters')
+            ->discoverPages(in: app_path('Filament/Admin/Clusters'), for: 'App\Filament\Admin\Clusters')
             // El directorio real es "pages" en minúscula; en Linux el path tiene que coincidir.
             ->discoverPages(in: app_path('Filament/Admin/pages'), for: 'App\Filament\Admin\pages')
             ->pages([
