@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use App\Models\User;
 
 class Alert extends Model
 {
@@ -49,36 +48,6 @@ class Alert extends Model
         ];
     }
     
-    public static function getTypes(): array{
-        return [
-            self::TYPE_UPCOMING_PAYMENT => 'Próximo pago',
-            self::TYPE_REMINDER         => 'Recordatorio',
-            self::TYPE_FOLLOW_UP        => 'Seguimiento',
-            self::TYPE_CUSTOM           => 'Personalizada',
-            self::TYPE_OVERDUE          => 'Vencida',
-        ];
-    }
-
-    public static function getManualTypes(): array
-    {
-        return [
-            self::TYPE_REMINDER => 'Recordatorio',
-            self::TYPE_FOLLOW_UP => 'Seguimiento',
-            self::TYPE_CUSTOM => 'Personalizada',
-        ];
-    }
-
-    public static function getTypeLabel(string $type): string
-    {
-        return self::getTypes()[$type] ?? $type;
-    }
-
-    public function isPending(): bool
-    {
-        return $this->status === self::STATUS_PENDING;
-    }
-
-
     /*
     |--------------------------------------------------------------------------
     | Relationships
@@ -88,15 +57,6 @@ class Alert extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id');
-    }
-
-    /**
-     * Alias del nombre viejo: la columna es `customer_id` desde la migración
-     * de la tabla; `client_id` nunca existió.
-     */
-    public function client()
-    {
-        return $this->customer();
     }
 
     public function credit()
@@ -119,16 +79,6 @@ class Alert extends Model
         return $this->belongsTo(User::class, 'assigned_user_id', 'id');
     }
 
-    public function assignedAlerts()
-    {
-        return $this->hasMany(Alert::class, 'assigned_user_id');
-    }
-
-
-    public function createdAlerts()
-    {
-        return $this->hasMany(Alert::class, 'user_id');
-    }
 
     
 }
