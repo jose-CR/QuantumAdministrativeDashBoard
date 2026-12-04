@@ -5,6 +5,7 @@ namespace Tests\Feature\Companies;
 use App\Filament\Admin\Clusters\General\Pages\Companies;
 use App\Models\User;
 use App\Support\Catalogs\CompaniesCatalog;
+use App\Support\Catalogs\DuplicateCompanyException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
@@ -27,21 +28,15 @@ class CompaniesCatalogTest extends TestCase
     {
         parent::setUp();
 
-        $this->ruta = storage_path('framework/testing/companies-' . uniqid() . '.json');
+        $this->ruta = storage_path('framework/testing/companies-' . uniqid() . '/companies.json');
         config(['quantum.companies.path' => $this->ruta]);
 
-        if (File::exists($this->ruta)) {
-            File::delete($this->ruta);
-        }
+        File::deleteDirectory(dirname($this->ruta));
     }
 
     protected function tearDown(): void
     {
-        foreach ([$this->ruta, $this->ruta . '.bak', $this->ruta . '.tmp'] as $archivo) {
-            if (File::exists($archivo)) {
-                File::delete($archivo);
-            }
-        }
+        File::deleteDirectory(dirname($this->ruta));
 
         parent::tearDown();
     }
@@ -63,47 +58,110 @@ class CompaniesCatalogTest extends TestCase
 
     public function test_guarda_nombre_y_activa_en_el_json(): void
     {
-        $catalogo = app(CompaniesCatalog::class);
-        $cantidad = $catalogo->save([
+        $cantidad = app(CompaniesCatalog::class)->save([
             ['name' => 'Transportes El Sol', 'active' => true],
             ['name' => 'Baterías del Norte', 'active' => false],
-        ]);
+        ], 'José');
 
         $this->assertSame(2, $cantidad);
 
         $datos = json_decode(File::get($this->ruta), true);
-        $this->assertSame('Transportes El Sol', $datos['companies'][0]['name']);
-        $this->assertTrue($datos['companies'][0]['active']);
-        $this->assertFalse($datos['companies'][1]['active']);
-        $this->assertSame(CompaniesCatalog::VERSION, $datos['version']);
+        // Ordenado por nombre: «Baterías…» antes que «Transportes…».
+        $this->assertSame('Baterías del Norte', $datos['companies'][0]['name']);
+        $this->assertFalse($datos['companies'][0]['active']);
+        $this->assertSame('Transportes El Sol', $datos['companies'][1]['name']);
+        $this->assertTrue($datos['companies'][1]['active']);
+        $this->assertSame('José', $datos['edited_by']);
+        $this->assertSame(1, $datos['version']);
     }
 
-    public function test_descarta_nombres_vacios_y_repetidos(): void
+    public function test_la_version_sube_y_se_guarda_una_copia_que_no_se_pisa(): void
+    {
+        $catalogo = app(CompaniesCatalog::class);
+        $catalogo->save([['name' => 'Primera', 'active' => true]], 'Ana');
+        $catalogo->save([['name' => 'Segunda', 'active' => true]], 'Luis');
+
+        $this->assertSame(2, $catalogo->meta()['version']);
+        $this->assertSame('Luis', $catalogo->meta()['edited_by']);
+
+        $versiones = $catalogo->versions();
+        $this->assertCount(2, $versiones, 'No quedaron las dos versiones.');
+
+        // La versión vieja conserva lo que tenía: la nueva no la sobrescribe.
+        $vieja = json_decode(File::get($catalogo->versionsPath() . '/' . collect($versiones)->last()), true);
+        $this->assertSame('Primera', $vieja['companies'][0]['name']);
+    }
+
+    public function test_descarta_nombres_vacios(): void
     {
         $cantidad = app(CompaniesCatalog::class)->save([
             ['name' => '  ', 'active' => true],
             ['name' => 'El Sol', 'active' => true],
-            ['name' => 'el sol', 'active' => false],
         ]);
 
         $this->assertSame(1, $cantidad);
-        $this->assertSame('El Sol', app(CompaniesCatalog::class)->all()[0]['name']);
     }
 
-    public function test_deja_un_respaldo_del_anterior(): void
+    public function test_un_nombre_repetido_no_guarda_nada(): void
     {
         $catalogo = app(CompaniesCatalog::class);
-        $catalogo->save([['name' => 'Primera', 'active' => true]]);
-        $catalogo->save([['name' => 'Segunda', 'active' => true]]);
+        $catalogo->save([['name' => 'El Sol', 'active' => true]], 'Ana');
+        $antes = File::get($this->ruta);
 
-        $this->assertTrue(File::exists($this->ruta . '.bak'));
-        $respaldo = json_decode(File::get($this->ruta . '.bak'), true);
-        $this->assertSame('Primera', $respaldo['companies'][0]['name']);
+        try {
+            $catalogo->save([
+                ['name' => 'El Sol', 'active' => true],
+                ['name' => 'EL SOL', 'active' => false],
+            ], 'Luis');
+            $this->fail('Se guardó una empresa repetida.');
+        } catch (DuplicateCompanyException $error) {
+            $this->assertSame(['El Sol'], $error->names());
+        }
+
+        $this->assertSame($antes, File::get($this->ruta), 'El archivo cambió aunque había un repetido.');
     }
 
-    public function test_la_pantalla_guarda_desde_el_formulario(): void
+    public function test_dos_filas_iguales_se_marcan_en_el_campo(): void
     {
+        // El aviso en el campo lo da la validación del formulario (live), sin guardar.
         Livewire::actingAs($this->editor())
+            ->test(Companies::class)
+            ->fillForm([
+                'companies' => [
+                    ['name' => 'El Sol', 'active' => true],
+                    ['name' => 'El Sol', 'active' => true],
+                ],
+            ])
+            ->callAction('save')
+            ->assertHasFormErrors();
+
+        $this->assertSame([], app(CompaniesCatalog::class)->all());
+    }
+
+    public function test_si_otro_agrego_la_misma_empresa_avisa_y_no_duplica(): void
+    {
+        $editor = $this->editor();
+
+        $componente = Livewire::actingAs($editor)
+            ->test(Companies::class)
+            ->fillForm(['companies' => [['name' => 'El Sol', 'active' => true]]]);
+
+        // Otro administrador guarda la misma empresa con la pantalla abierta.
+        app(CompaniesCatalog::class)->save([['name' => 'El Sol', 'active' => true]], 'Ana');
+
+        $componente->callAction('save');
+
+        $meta = app(CompaniesCatalog::class)->meta();
+
+        $this->assertCount(1, app(CompaniesCatalog::class)->all(), 'Se duplicó la empresa.');
+        $this->assertSame('Ana', $meta['edited_by']);
+    }
+
+    public function test_la_pantalla_guarda_y_anota_quien_edito(): void
+    {
+        $editor = $this->editor();
+
+        Livewire::actingAs($editor)
             ->test(Companies::class)
             ->assertOk()
             ->fillForm([
@@ -115,6 +173,7 @@ class CompaniesCatalogTest extends TestCase
             ->assertHasNoFormErrors();
 
         $this->assertSame('Taller Central', app(CompaniesCatalog::class)->all()[0]['name']);
+        $this->assertSame($editor->name, app(CompaniesCatalog::class)->meta()['edited_by']);
     }
 
     public function test_sin_permiso_de_editar_no_se_guarda(): void
@@ -125,8 +184,6 @@ class CompaniesCatalogTest extends TestCase
         $usuario->givePermissionTo('View:Companies');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
-        // El botón no se dibuja y el permiso no existe: no hay forma de guardar.
-        // (Llamar la acción escondida revienta, así que se afirma la invisibilidad.)
         Livewire::actingAs($usuario->fresh())
             ->test(Companies::class)
             ->assertOk()
@@ -145,5 +202,25 @@ class CompaniesCatalogTest extends TestCase
             ->test(Companies::class)
             ->assertOk()
             ->assertNotified(__('ui.general.save_failed'));
+    }
+
+    public function test_el_mensaje_de_guardado_concuerda_en_numero(): void
+    {
+        $editor = $this->editor();
+
+        Livewire::actingAs($editor)
+            ->test(Companies::class)
+            ->fillForm(['companies' => [['name' => 'Una', 'active' => true]]])
+            ->callAction('save')
+            ->assertNotified('Guardado: 1 empresa');
+
+        Livewire::actingAs($editor)
+            ->test(Companies::class)
+            ->fillForm(['companies' => [
+                ['name' => 'Una', 'active' => true],
+                ['name' => 'Otra', 'active' => true],
+            ]])
+            ->callAction('save')
+            ->assertNotified('Guardado: 2 empresas');
     }
 }

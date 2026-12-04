@@ -14,9 +14,9 @@ use RuntimeException;
  * de git y el próximo despliegue siga entrando limpio. La copia de `database/data/` es
  * solo el arranque de una instalación nueva.
  *
- * La escritura es atómica: un temporal y un `rename`, así nunca queda un JSON a medias.
- * Antes de guardar se deja un `.bak` y se comprueba que el archivo no haya cambiado
- * desde que se abrió la pantalla.
+ * La escritura es atómica (temporal + `rename`), así nunca queda un JSON a medias. Cada
+ * guardado deja una **versión** en `versions/` que no se sobrescribe nunca, anota quién
+ * editó y guarda la lista ordenada por nombre.
  */
 final class CompaniesCatalog
 {
@@ -30,13 +30,18 @@ final class CompaniesCatalog
         );
     }
 
+    public function versionsPath(): string
+    {
+        return dirname($this->path()) . '/versions';
+    }
+
     public function seedPath(): string
     {
         return database_path('data/companies.json');
     }
 
     /**
-     * Empresas guardadas, ya normalizadas (nombre recortado, activo booleano).
+     * Empresas guardadas, ya normalizadas (nombre recortado, activo booleano) y en orden.
      *
      * @return array<int, array{name: string, active: bool}>
      */
@@ -44,58 +49,110 @@ final class CompaniesCatalog
     {
         $crudo = $this->read();
 
-        return collect($crudo['companies'] ?? [])
-            ->map(fn (mixed $empresa): array => [
-                'name' => trim((string) ($empresa['name'] ?? '')),
-                'active' => (bool) ($empresa['active'] ?? true),
-            ])
-            ->filter(fn (array $empresa): bool => $empresa['name'] !== '')
-            ->values()
-            ->all();
+        return $this->normalizar($crudo['companies'] ?? []);
     }
 
     /**
-     * Guarda la lista completa y devuelve cuántas empresas quedaron.
+     * Nombre, fecha y autor del último guardado.
      *
-     * @param  array<int, array{name?: string|null, active?: bool|null}>  $empresas
+     * @return array{version: int, updated_at: string|null, edited_by: string|null}
      */
-    public function save(array $empresas): int
+    public function meta(): array
     {
-        $limpias = [];
-        $vistas = [];
+        $crudo = $this->read();
+
+        return [
+            'version' => (int) ($crudo['version'] ?? 0),
+            'updated_at' => $crudo['updated_at'] ?? null,
+            'edited_by' => $crudo['edited_by'] ?? null,
+        ];
+    }
+
+    /**
+     * Nombres repetidos dentro de la lista que se quiere guardar.
+     *
+     * @param  array<int, mixed>  $empresas
+     * @return array<int, string>
+     */
+    public function duplicates(array $empresas): array
+    {
+        $vistos = [];
+        $repetidos = [];
 
         foreach ($empresas as $empresa) {
-            $nombre = trim((string) ($empresa['name'] ?? ''));
+            $nombre = is_array($empresa) ? trim((string) ($empresa['name'] ?? '')) : '';
 
             if ($nombre === '') {
                 continue;
             }
 
-            // Dos empresas con el mismo nombre (sin importar mayúsculas) no tienen
-            // sentido en un listado de trabajo: gana la primera.
             $clave = mb_strtolower($nombre);
 
-            if (isset($vistas[$clave])) {
+            if (isset($vistos[$clave])) {
+                $repetidos[$clave] = $vistos[$clave];
+
                 continue;
             }
 
-            $vistas[$clave] = true;
-            $limpias[] = ['name' => $nombre, 'active' => (bool) ($empresa['active'] ?? true)];
+            $vistos[$clave] = $nombre;
         }
 
+        return array_values($repetidos);
+    }
+
+    /**
+     * Nombres que se quieren guardar y que ya están en el archivo (los agregó otro
+     * administrador mientras esta pantalla estaba abierta).
+     *
+     * @param  array<int, mixed>  $empresas
+     * @return array<int, string>
+     */
+    public function collisionsWithStored(array $empresas): array
+    {
+        $existentes = collect($this->all())
+            ->keyBy(fn (array $empresa): string => mb_strtolower($empresa['name']));
+
+        $choques = [];
+
+        foreach ($empresas as $empresa) {
+            $nombre = is_array($empresa) ? trim((string) ($empresa['name'] ?? '')) : '';
+
+            if ($nombre !== '' && $existentes->has(mb_strtolower($nombre))) {
+                $choques[] = $nombre;
+            }
+        }
+
+        return array_values(array_unique($choques));
+    }
+
+    /**
+     * Guarda la lista completa y devuelve cuántas empresas quedaron.
+     *
+     * @param  array<int, mixed>  $empresas
+     *
+     * @throws DuplicateCompanyException si hay nombres repetidos.
+     */
+    public function save(array $empresas, ?string $editedBy = null): int
+    {
+        if (($repetidos = $this->duplicates($empresas)) !== []) {
+            throw new DuplicateCompanyException($repetidos);
+        }
+
+        $limpias = $this->normalizar($empresas);
+        $actual = $this->read();
+        $version = ((int) ($actual['version'] ?? 0)) + 1;
+
         $json = json_encode([
-            'version' => self::VERSION,
+            'version' => $version,
             'updated_at' => now()->toIso8601String(),
+            'edited_by' => $editedBy,
             'companies' => $limpias,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $ruta = $this->path();
         File::ensureDirectoryExists(dirname($ruta));
 
-        // Respaldo del estado anterior, sin detener el guardado si no se puede copiar.
-        if (File::exists($ruta)) {
-            @copy($ruta, $ruta . '.bak');
-        }
+        $this->snapshot($json, $version);
 
         $temporal = $ruta . '.tmp';
 
@@ -127,7 +184,73 @@ final class CompaniesCatalog
     }
 
     /**
-     * @return array{version?: int, updated_at?: string|null, companies?: array<int, mixed>}
+     * Versiones guardadas, de la más nueva a la más vieja.
+     *
+     * @return array<int, string>
+     */
+    public function versions(): array
+    {
+        if (! File::isDirectory($this->versionsPath())) {
+            return [];
+        }
+
+        return collect(File::files($this->versionsPath()))
+            ->map(fn ($archivo): string => $archivo->getFilename())
+            ->sortDesc()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Copia inmutable del estado que se está por guardar: cada versión lleva su número
+     * y su fecha, y no se pisa aunque se guarde dos veces en el mismo segundo.
+     */
+    private function snapshot(string $json, int $version): void
+    {
+        $carpeta = $this->versionsPath();
+        File::ensureDirectoryExists($carpeta);
+
+        $base = sprintf('companies-v%03d-%s', $version, now()->format('Ymd-His'));
+        $ruta = "{$carpeta}/{$base}.json";
+
+        if (File::exists($ruta)) {
+            $ruta = "{$carpeta}/{$base}-" . substr((string) microtime(true), -5) . '.json';
+        }
+
+        File::put($ruta, $json . PHP_EOL);
+    }
+
+    /**
+     * Recorta, descarta vacías y ordena por nombre (sin importar mayúsculas).
+     *
+     * @param  array<int, mixed>  $empresas
+     * @return array<int, array{name: string, active: bool}>
+     */
+    private function normalizar(array $empresas): array
+    {
+        $limpias = [];
+
+        foreach ($empresas as $empresa) {
+            if (! is_array($empresa)) {
+                continue;
+            }
+
+            $nombre = trim((string) ($empresa['name'] ?? ''));
+
+            if ($nombre === '') {
+                continue;
+            }
+
+            $limpias[] = ['name' => $nombre, 'active' => (bool) ($empresa['active'] ?? true)];
+        }
+
+        usort($limpias, fn (array $a, array $b): int => strcasecmp($a['name'], $b['name']));
+
+        return $limpias;
+    }
+
+    /**
+     * @return array{version?: int, updated_at?: string|null, edited_by?: string|null, companies?: array<int, mixed>}
      */
     private function read(): array
     {
@@ -165,8 +288,9 @@ final class CompaniesCatalog
         }
 
         File::put($ruta, json_encode([
-            'version' => self::VERSION,
+            'version' => 0,
             'updated_at' => null,
+            'edited_by' => null,
             'companies' => [],
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) . PHP_EOL);
     }
