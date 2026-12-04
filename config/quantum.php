@@ -48,6 +48,14 @@ return [
      * reciben (el que subió nunca se avisa a sí mismo); `group_minutes` es la ventana
      * en la que varias subidas cuentan como una sola.
      */
+    /*
+     * Empresas: viven en un JSON fuera del repo (para que editarlas no ensucie el
+     * árbol de git). Vacío = storage/app/private/catalogs/companies.json.
+     */
+    'companies' => [
+        'path' => env('COMPANIES_CATALOG_PATH'),
+    ],
+
     'notifications' => [
         'sales_role' => 'ventas',
         'recipient_roles' => ['super_admin', 'Administrativo'],
