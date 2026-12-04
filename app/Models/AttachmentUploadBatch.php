@@ -65,7 +65,7 @@ class AttachmentUploadBatch extends Model
     public static function historyUrl(): ?string
     {
         try {
-            return \App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\UploadBatchResource::getUrl(panel: 'admin');
+            return \App\Filament\Admin\Clusters\General\Resources\UploadBatches\UploadBatchResource::getUrl(panel: 'admin');
         } catch (\Throwable) {
             return null;
         }

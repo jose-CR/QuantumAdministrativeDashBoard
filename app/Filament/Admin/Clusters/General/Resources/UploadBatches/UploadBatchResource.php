@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches;
+namespace App\Filament\Admin\Clusters\General\Resources\UploadBatches;
 
-use App\Filament\Admin\Clusters\Notifications\NotificationCluster;
-use App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\Pages\ListUploadBatches;
-use App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\Tables\UploadBatchesTable;
+use App\Filament\Admin\Clusters\General\GeneralCluster;
+use App\Filament\Admin\Clusters\General\Resources\UploadBatches\Pages\ListUploadBatches;
+use App\Filament\Admin\Clusters\General\Resources\UploadBatches\Tables\UploadBatchesTable;
 use App\Models\AttachmentUploadBatch;
 use BackedEnum;
 use Filament\Resources\Resource;
@@ -12,7 +12,7 @@ use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Table;
 
 /**
- * Historial de avisos de subida: grupos de fotos que subió el área de ventas.
+ * Historial de notificaciones: grupos de fotos que subió el área de ventas.
  *
  * Es de solo lectura a propósito: es un registro de lo que pasó, no un formulario.
  */
@@ -20,7 +20,7 @@ class UploadBatchResource extends Resource
 {
     protected static ?string $model = AttachmentUploadBatch::class;
 
-    protected static ?string $cluster = NotificationCluster::class;
+    protected static ?string $cluster = GeneralCluster::class;
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPhoto;
 
@@ -28,17 +28,17 @@ class UploadBatchResource extends Resource
 
     public static function getNavigationLabel(): string
     {
-        return __('ui.notifications.history');
+        return __('ui.general.notifications');
     }
 
     public static function getModelLabel(): string
     {
-        return __('ui.notifications.history');
+        return __('ui.general.notifications');
     }
 
     public static function getPluralModelLabel(): string
     {
-        return __('ui.notifications.history');
+        return __('ui.general.notifications');
     }
 
     public static function getNavigationBadge(): ?string

@@ -471,9 +471,6 @@ return [
     ],
 
     'notifications' => [
-        'cluster' => 'Notifications',
-        'history' => 'Notification history',
-        'history_help' => 'Everything the panel was told about, even if it was removed from the bell.',
         'uploads_one' => ':name uploaded an image',
         'uploads_many' => ':name uploaded :count images',
         'see_history' => 'See history',
@@ -496,5 +493,14 @@ return [
             'gallery' => 'Gallery',
             'other' => 'Other',
         ],
+    ],
+
+    'general' => [
+        'cluster' => 'General',
+        'notifications' => 'Notifications',
+        'notifications_help' => 'Everything the panel was told about, even if it was removed from the bell.',
+        'companies' => 'Companies',
+        'companies_help' => 'Data of the companies the shop works with.',
+        'companies_empty' => 'Nothing here yet: this screen is ready for whatever gets defined.',
     ],
 ];

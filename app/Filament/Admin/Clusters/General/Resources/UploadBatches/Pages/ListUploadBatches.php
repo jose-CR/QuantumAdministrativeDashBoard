@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\Pages;
+namespace App\Filament\Admin\Clusters\General\Resources\UploadBatches\Pages;
 
-use App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\UploadBatchResource;
+use App\Filament\Admin\Clusters\General\Resources\UploadBatches\UploadBatchResource;
 use Filament\Resources\Pages\ListRecords;
 
 class ListUploadBatches extends ListRecords
@@ -11,11 +11,11 @@ class ListUploadBatches extends ListRecords
 
     public function getTitle(): string
     {
-        return __('ui.notifications.history');
+        return __('ui.general.notifications');
     }
 
     public function getSubheading(): ?string
     {
-        return __('ui.notifications.history_help');
+        return __('ui.general.notifications_help');
     }
 }

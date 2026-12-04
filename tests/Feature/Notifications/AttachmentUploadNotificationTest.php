@@ -6,7 +6,8 @@ use App\Models\Attachment;
 use App\Models\AttachmentUploadBatch;
 use App\Models\Inflow;
 use App\Models\User;
-use App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\Pages\ListUploadBatches;
+use App\Filament\Admin\Clusters\General\Pages\Companies;
+use App\Filament\Admin\Clusters\General\Resources\UploadBatches\Pages\ListUploadBatches;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -179,5 +180,13 @@ class AttachmentUploadNotificationTest extends TestCase
             ->test(ListUploadBatches::class)
             ->assertOk()
             ->assertSee($vendedor->name);
+    }
+
+    public function test_el_cluster_general_tiene_notificaciones_y_empresas(): void
+    {
+        $this->assertSame('General', \App\Filament\Admin\Clusters\General\GeneralCluster::getNavigationLabel());
+        $this->assertSame(__('ui.general.notifications'), \App\Filament\Admin\Clusters\General\Resources\UploadBatches\UploadBatchResource::getNavigationLabel());
+
+        Livewire::actingAs($this->admin())->test(Companies::class)->assertOk();
     }
 }

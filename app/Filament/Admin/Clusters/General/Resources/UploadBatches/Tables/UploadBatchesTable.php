@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Filament\Admin\Clusters\Notifications\Resources\UploadBatches\Tables;
+namespace App\Filament\Admin\Clusters\General\Resources\UploadBatches\Tables;
 
 use App\Models\AttachmentUploadBatch;
 use Filament\Tables\Columns\IconColumn;

@@ -24,6 +24,10 @@ if ! docker exec "$CONTENEDOR" test -f "$DESTINO/vendor/autoload.php"; then
 fi
 
 # 2. Sincroniza el código: solo las carpetas que cambian, nunca vendor.
+# Se borran las carpetas antes de extraer: tar sobrescribe pero no elimina, y un
+# archivo que se borró del repo seguiría vivo en la copia (una clase vieja puede
+# hacer fallar una prueba por un motivo que ya no existe en el código).
+docker exec "$CONTENEDOR" sh -c "cd $DESTINO && rm -rf app config database tests lang routes resources"
 docker exec "$CONTENEDOR" sh -c "cd /var/www/html && tar -cf - app config database tests lang routes resources phpunit.xml composer.json 2>/dev/null | tar -xf - -C $DESTINO"
 docker exec "$CONTENEDOR" sh -c "chown -R www-data:www-data $DESTINO/storage $DESTINO/bootstrap/cache"
 

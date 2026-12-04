@@ -471,9 +471,6 @@ return [
     ],
 
     'notifications' => [
-        'cluster' => 'Notificaciones',
-        'history' => 'Historial de avisos',
-        'history_help' => 'Todo lo que se avisó al panel, aunque se haya borrado de la campana.',
         'uploads_one' => ':name subió una imagen',
         'uploads_many' => ':name subió :count imágenes',
         'see_history' => 'Ver historial',
@@ -496,5 +493,14 @@ return [
             'gallery' => 'Galería',
             'other' => 'Otro',
         ],
+    ],
+
+    'general' => [
+        'cluster' => 'General',
+        'notifications' => 'Notificaciones',
+        'notifications_help' => 'Todo lo que se avisó al panel, aunque se haya borrado de la campana.',
+        'companies' => 'Empresas',
+        'companies_help' => 'Datos de las empresas con las que trabaja el taller.',
+        'companies_empty' => 'Todavía no hay nada acá: esta pantalla queda lista para lo que se defina.',
     ],
 ];
