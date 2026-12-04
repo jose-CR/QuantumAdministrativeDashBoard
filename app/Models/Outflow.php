@@ -27,6 +27,32 @@ class Outflow extends Model
         'amount' => 'decimal:2',
     ];
 
+    /**
+     * Otro egreso con la misma fecha, empresa y número de factura.
+     *
+     * El taller lo pidió así: una factura repetida se carga dos veces y descuadra la caja,
+     * aunque los montos sean distintos (suele ser el mismo comprobante pasado de nuevo).
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public static function duplicateOf(array $datos, ?int $ignorarId = null): ?self
+    {
+        $fecha = $datos['invoice_date'] ?? null;
+        $empresa = trim((string) ($datos['company'] ?? ''));
+        $codigo = trim((string) ($datos['invoice_code'] ?? ''));
+
+        if (blank($fecha) || $empresa === '' || $codigo === '') {
+            return null;
+        }
+
+        return static::query()
+            ->whereDate('invoice_date', $fecha)
+            ->whereRaw('lower(company) = ?', [mb_strtolower($empresa)])
+            ->whereRaw('lower(invoice_code) = ?', [mb_strtolower($codigo)])
+            ->when($ignorarId, fn ($query) => $query->whereKeyNot($ignorarId))
+            ->first();
+    }
+
     protected static function booted(): void
     {
         static::deleting(function (Outflow $outflow) {

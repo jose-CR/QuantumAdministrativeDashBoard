@@ -511,10 +511,16 @@ return [
         'changed_outside' => 'El archivo cambió por fuera',
         'changed_outside_help' => 'Alguien guardó desde otra pantalla. Se recargó la lista: revisá y volvé a guardar.',
         'last_edit' => 'Versión :version · última edición de :name el :when',
+        'inactive' => 'inactiva',
         'unknown_user' => 'un usuario',
         'fields' => [
             'name' => 'Nombre',
             'active' => 'Activa',
         ],
+    ],
+
+    'outflows' => [
+        'duplicate_title' => 'Factura duplicada',
+        'duplicate_body' => 'Ya hay un egreso con la misma fecha, empresa y número: :date · :company · :code (egreso #:id). Revisá el comprobante antes de cargarlo otra vez.',
     ],
 ];

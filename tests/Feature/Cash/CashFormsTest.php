@@ -89,6 +89,14 @@ class CashFormsTest extends TestCase
     {
         $articulo = $this->articulo(stock: 2);
 
+        // La empresa del egreso sale del catálogo JSON: se carga en uno temporal para no
+        // tocar el de la máquina.
+        $carpeta = storage_path('framework/testing/cash-companies-' . uniqid());
+        config(['quantum.companies.path' => $carpeta . '/companies.json']);
+        app(\App\Support\Catalogs\CompaniesCatalog::class)->save([
+            ['name' => 'Proveedor S.A.', 'active' => true],
+        ], 'Hermes');
+
         Livewire::test(CreateOutflow::class)
             ->fillForm([
                 'invoice_date' => now()->toDateString(),
@@ -106,5 +114,7 @@ class CashFormsTest extends TestCase
 
         $this->assertSame(7, $articulo->fresh()->stock);
         $this->assertSame(1, Outflow::query()->latest('id')->first()->items()->count());
+
+        \Illuminate\Support\Facades\File::deleteDirectory($carpeta);
     }
 }

@@ -511,10 +511,16 @@ return [
         'changed_outside' => 'The file changed outside',
         'changed_outside_help' => 'Someone saved from another screen. The list was reloaded: check it and save again.',
         'last_edit' => 'Version :version · last edited by :name on :when',
+        'inactive' => 'inactive',
         'unknown_user' => 'a user',
         'fields' => [
             'name' => 'Name',
             'active' => 'Active',
         ],
+    ],
+
+    'outflows' => [
+        'duplicate_title' => 'Duplicate invoice',
+        'duplicate_body' => 'An outflow already exists with the same date, company and number: :date · :company · :code (outflow #:id). Check the receipt before entering it again.',
     ],
 ];

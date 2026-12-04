@@ -58,6 +58,26 @@ final class CompaniesCatalog
     }
 
     /**
+     * Nombres de las empresas, con su estado, listos para un select.
+     *
+     * @return array<string, string> etiqueta => valor
+     */
+    public function options(): array
+    {
+        $opciones = [];
+
+        foreach ($this->all() as $empresa) {
+            $etiqueta = $empresa['active']
+                ? $empresa['name']
+                : $empresa['name'] . ' · ' . __('ui.general.inactive');
+
+            $opciones[$etiqueta] = $empresa['name'];
+        }
+
+        return $opciones;
+    }
+
+    /**
      * Nombre, fecha y autor del último guardado.
      *
      * @return array{version: int, updated_at: string|null, edited_by: string|null}
