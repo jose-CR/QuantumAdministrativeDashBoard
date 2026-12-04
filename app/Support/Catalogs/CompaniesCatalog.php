@@ -24,10 +24,15 @@ final class CompaniesCatalog
 
     public function path(): string
     {
-        return (string) config(
-            'quantum.companies.path',
-            storage_path('app/private/catalogs/companies.json'),
-        );
+        // Ojo: la clave de config existe siempre, así que `config($clave, $default)` NO
+        // usa el valor por defecto cuando `env()` no está definido (devuelve null). Con
+        // `(string)` eso se convertía en ruta vacía y el guardado moría con
+        // «mkdir(): Invalid path».
+        $configurada = config('quantum.companies.path');
+
+        return filled($configurada)
+            ? (string) $configurada
+            : storage_path('app/private/catalogs/companies.json');
     }
 
     public function versionsPath(): string

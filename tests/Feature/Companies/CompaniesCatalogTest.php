@@ -223,4 +223,15 @@ class CompaniesCatalogTest extends TestCase
             ->callAction('save')
             ->assertNotified('Guardado: 2 empresas');
     }
+
+    public function test_sin_configuracion_usa_la_carpeta_de_storage(): void
+    {
+        // Regresión: con la clave en null, `(string) config(...)` daba ruta vacía y el
+        // guardado fallaba con «mkdir(): Invalid path».
+        config(['quantum.companies.path' => null]);
+
+        $esperada = storage_path('app/private/catalogs/companies.json');
+
+        $this->assertSame($esperada, app(CompaniesCatalog::class)->path());
+    }
 }
