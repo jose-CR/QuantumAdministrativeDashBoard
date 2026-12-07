@@ -2,7 +2,11 @@
 #
 # Comparte una carpeta de la VM con Windows por la red del taller (Samba).
 #
-#     sudo bash scripts/compartir-carpeta.sh
+#     sudo bash scripts/compartir-carpeta.sh                 → /srv/compartido
+#     sudo bash scripts/compartir-carpeta.sh /home/quantumdev/compartido
+#
+# La carpeta queda SIEMPRE fuera del proyecto (/var/www/AdmindashBoardFilament): no se
+# versiona ni se mezcla con el código.
 #
 # Por qué por red y no con la carpeta compartida de VirtualBox: las Guest Additions no
 # están instaladas en la VM, y montarlas pide módulos del kernel y reiniciar. Samba
@@ -21,7 +25,7 @@
 #
 set -euo pipefail
 
-CARPETA="/srv/compartido"
+CARPETA="${1:-/srv/compartido}"
 USUARIO="${SUDO_USER:-quantumdev}"
 
 if [[ $EUID -ne 0 ]]; then
@@ -32,6 +36,11 @@ fi
 if ! command -v smbd >/dev/null 2>&1; then
     echo "Instalando Samba..."
     DEBIAN_FRONTEND=noninteractive apt-get install -y samba >/dev/null
+fi
+
+if [[ "$CARPETA" == /var/www/AdmindashBoardFilament* ]]; then
+    echo "Esa ruta está dentro del proyecto: elegí otra (ej. /srv/compartido)." >&2
+    exit 1
 fi
 
 mkdir -p "$CARPETA"
