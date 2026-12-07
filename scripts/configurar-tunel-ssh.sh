@@ -22,7 +22,8 @@ SUBDOMINIO="${1:-}"
 RAIZ="/var/www/AdmindashBoardFilament"
 SITIOS="/etc/apache2/sites-available"
 SERVICIO="tunel-imagenes"
-DESTINO="${SUBDOMINIO:-x}:80:localhost:8081"
+DESTINO="80:localhost:8081"
+if [[ -n "$SUBDOMINIO" ]]; then DESTINO="${SUBDOMINIO}:80:localhost:8081"; fi
 HOST_TUNEL="serveo.net"
 
 if [[ $EUID -ne 0 ]]; then
@@ -77,9 +78,9 @@ Wants=network-online.target
 [Service]
 Type=simple
 # Keep-alive: sin esto el servicio cierra el túnel por inactividad (tunnel activity timeout).
-ExecStart=/usr/bin/ssh -NT \\
+ExecStart=/usr/bin/ssh \\
     -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \\
-    -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new \\
+    -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes \\
     -R $DESTINO $HOST_TUNEL
 Restart=always
 RestartSec=10
@@ -91,10 +92,16 @@ SERVICIO_UNIT
 systemctl daemon-reload
 systemctl enable "$SERVICIO" >/dev/null 2>&1
 systemctl restart "$SERVICIO"
-sleep 8
 
 # --- 3. URL y verificación ----------------------------------------------------------
-URL="$(journalctl -u "$SERVICIO" -n 40 --no-pager 2>/dev/null | grep -oE 'https://[a-z0-9.-]+\.(serveousercontent\.com|lhr\.life)' | tail -1 || true)"
+# serveo tarda unos segundos en asignar; se espera hasta 40 s leyendo el registro.
+URL=""
+for _ in $(seq 1 20); do
+    sleep 2
+    URL="$(journalctl -u "$SERVICIO" --since "2 min ago" --no-pager 2>/dev/null \
+        | grep -oE 'https://[a-z0-9.-]+\.(serveousercontent\.com|lhr\.life)' | tail -1 || true)"
+    [[ -n "$URL" ]] && break
+done
 
 if [[ -z "$URL" ]]; then
     echo "No pude leer la URL del registro. Mirá la salida con:" >&2
