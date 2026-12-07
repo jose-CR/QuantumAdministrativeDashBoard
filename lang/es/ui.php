@@ -523,4 +523,9 @@ return [
         'duplicate_title' => 'Factura duplicada',
         'duplicate_body' => 'Ya hay un egreso con la misma fecha, empresa y número: :date · :company · :code (egreso #:id). Revisá el comprobante antes de cargarlo otra vez.',
     ],
+
+    'inflows' => [
+        'duplicate_title' => 'Factura duplicada',
+        'duplicate_body' => 'Ya hay un ingreso con la misma fecha, cliente y número: :date · :customer · :code (ingreso #:id). Revisá el comprobante antes de cargarlo otra vez.',
+    ],
 ];

@@ -33,6 +33,32 @@ class Inflow extends Model
      * Antes el estado era un select suelto y se podía marcar "parcial" sin decir
      * cuánto entró, así que el reporte no podía calcular el saldo.
      */
+    /**
+     * Otro ingreso con la misma fecha, cliente y número de factura.
+     *
+     * Misma regla que en egresos: la factura repetida descuadra la caja y suele ser el
+     * mismo comprobante cargado dos veces, aunque el monto cambie.
+     *
+     * @param  array<string, mixed>  $datos
+     */
+    public static function duplicateOf(array $datos, ?int $ignorarId = null): ?self
+    {
+        $fecha = $datos['date'] ?? null;
+        $cliente = $datos['customer_id'] ?? null;
+        $numero = trim((string) ($datos['invoice_number'] ?? ''));
+
+        if (blank($fecha) || blank($cliente) || $numero === '') {
+            return null;
+        }
+
+        return static::query()
+            ->whereDate('date', $fecha)
+            ->where('customer_id', $cliente)
+            ->whereRaw('lower(invoice_number) = ?', [mb_strtolower($numero)])
+            ->when($ignorarId, fn ($query) => $query->whereKeyNot($ignorarId))
+            ->first();
+    }
+
     protected static function booted(): void
     {
         static::saving(function (Inflow $inflow): void {

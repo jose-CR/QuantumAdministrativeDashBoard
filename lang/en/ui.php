@@ -523,4 +523,9 @@ return [
         'duplicate_title' => 'Duplicate invoice',
         'duplicate_body' => 'An outflow already exists with the same date, company and number: :date · :company · :code (outflow #:id). Check the receipt before entering it again.',
     ],
+
+    'inflows' => [
+        'duplicate_title' => 'Duplicate invoice',
+        'duplicate_body' => 'An inflow already exists with the same date, customer and number: :date · :customer · :code (inflow #:id). Check the receipt before entering it again.',
+    ],
 ];
