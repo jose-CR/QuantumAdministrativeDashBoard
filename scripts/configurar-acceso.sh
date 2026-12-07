@@ -16,9 +16,11 @@
 #   2. Escribe el vhost interno: quantum.test + la IP de la red + el nombre de Tailscale,
 #      y restringe el acceso a 192.168.0.0/24, Tailscale (100.64.0.0/10) y localhost.
 #   3. Saca el vhost de desarrollo del primer lugar (era el que respondía 503).
-#   4. Escribe el vhost de imágenes en 127.0.0.1:8081, que solo permite /img.
+#   4. Retira el vhost de imágenes de intentos anteriores (no hace falta: ver abajo).
 #   5. Comprueba la configuración y recarga Apache (si falla, restaura los respaldos).
-#   6. Publica el panel con `tailscale serve` y solo /img con `tailscale funnel`.
+#   6. Publica el panel con `tailscale serve --https` y solo la ruta /img con `tailscale
+#      funnel --set-path=/img`, que apunta al MISMO vhost: así lo público es una sola ruta
+#      y no hay que pelear con la reescritura de Laravel.
 #
 set -euo pipefail
 
@@ -74,33 +76,6 @@ cat > "$SITIOS/admindashboard.conf" <<APACHE
 </VirtualHost>
 APACHE
 
-# --- vhost de imágenes (solo /img) --------------------------------------------------
-cat > "$SITIOS/imagenes.conf" <<APACHE
-Listen 127.0.0.1:8081
-
-<VirtualHost 127.0.0.1:8081>
-    ServerName imagenes
-    DocumentRoot $RAIZ/public
-
-    <Directory $RAIZ/public>
-        Options FollowSymLinks
-        AllowOverride All
-        Require all granted
-    </Directory>
-
-    # Lo único que Tailscale Funnel publica es la ruta de imágenes. Todo lo demás, 403.
-    <Location />
-        Require all denied
-    </Location>
-    <Location /img>
-        Require all granted
-    </Location>
-
-    ErrorLog \${APACHE_LOG_DIR}/imagenes_error.log
-    CustomLog \${APACHE_LOG_DIR}/imagenes_access.log combined
-</VirtualHost>
-APACHE
-
 # --- el vhost de desarrollo deja de ser el primero ----------------------------------
 if [[ -e "$ACTIVOS/admindashboard-dev.conf" ]]; then
     ln -sfn "$SITIOS/admindashboard-dev.conf" "$ACTIVOS/z-admindashboard-dev.conf"
@@ -109,7 +84,12 @@ fi
 
 a2enmod -q headers >/dev/null 2>&1 || true
 a2ensite -q admindashboard >/dev/null
-a2ensite -q imagenes >/dev/null
+
+# Un vhost aparte para /img no funciona: Laravel reescribe /img a index.php y esa ruta
+# cae en el denegado. Funnel ya sabe publicar UNA sola ruta (--set-path), así que no
+# hace falta el segundo vhost; se retira si quedó de una corrida anterior.
+a2dissite -q imagenes >/dev/null 2>&1 || true
+rm -f "$SITIOS/imagenes.conf"
 
 # --- comprobar antes de recargar ----------------------------------------------------
 if ! apache2ctl configtest; then
@@ -130,10 +110,8 @@ echo "Apache recargado."
 # --- comprobaciones de Apache -------------------------------------------------------
 echo -n "panel por la red del taller (192.168.0.50): "
 curl -s -o /dev/null -w "%{http_code}\n" -m 20 -H "Host: quantum.test" http://192.168.0.50/admin/login
-echo -n "vhost de imágenes rechaza /admin:        "
-curl -s -o /dev/null -w "%{http_code}\n" -m 20 http://127.0.0.1:8081/admin/login
-echo -n "vhost de imágenes acepta /img (404 sin token es correcto): "
-curl -s -o /dev/null -w "%{http_code}\n" -m 20 http://127.0.0.1:8081/img/prueba/x.jpg
+echo -n "panel por el nombre de Tailscale:         "
+curl -s -o /dev/null -w "%{http_code}\n" -m 20 -H "Host: $NOMBRE_TS" http://127.0.0.1/admin/login
 
 # --- Tailscale: panel por HTTPS y /img público -------------------------------------
 if [[ -z "$CERT_DOMINIOS" ]]; then
@@ -144,14 +122,14 @@ Falta activar los certificados HTTPS en Tailscale:
 
 Después de activarlo, correr:
   sudo tailscale serve --bg --https=443 http://127.0.0.1:80
-  sudo tailscale funnel --bg --https=443 --set-path=/img http://127.0.0.1:8081
+  sudo tailscale funnel --bg --https=443 --set-path=/img http://127.0.0.1:80
 
 AVISO
     exit 0
 fi
 
 tailscale serve --bg --https=443 http://127.0.0.1:80
-tailscale funnel --bg --https=443 --set-path=/img http://127.0.0.1:8081
+tailscale funnel --bg --https=443 --set-path=/img http://127.0.0.1:80
 
 echo
 echo "Listo:"
