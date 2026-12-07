@@ -49,7 +49,8 @@ class ArticleResource extends Resource
     public static function getRelations(): array
     {
         return [
-            //
+            // Las fotos viven en cada unidad (ArticleUnit → pestaña Imágenes), no en el
+            // artículo: el mismo artículo puede tener diez carritos con fotos distintas.
         ];
     }
 

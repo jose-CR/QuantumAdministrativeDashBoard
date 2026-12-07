@@ -83,6 +83,18 @@ class ArticleUnit extends Model
             ->implode(' • ');
     }
 
+    /**
+     * Fotos de esta unidad: la del frente, la del tablero, el detalle de la batería.
+     * Son adjuntos (tabla `attachments`) cuyo dueño es la unidad.
+     */
+    public function images()
+    {
+        return $this->morphMany(Attachment::class, 'attachable')
+            ->where('collection', 'images')
+            ->orderBy('sort')
+            ->orderBy('id');
+    }
+
     public function article()
     {
         return $this->belongsTo(Article::class);

@@ -33,6 +33,7 @@ return [
     'currency' => 'USD',
 
     /*
+/*
      * Informe de créditos vencidos: la etiqueta que marca a un cliente como EMPRESA.
      * Esos créditos se excluyen del estado de cuenta de personas. Se compara contra el
      * nombre de la etiqueta de cliente; si no existe, el informe no filtra nada.
@@ -48,25 +49,43 @@ return [
      * reciben (el que subió nunca se avisa a sí mismo); `group_minutes` es la ventana
      * en la que varias subidas cuentan como una sola.
      */
-    /*
-     * Empresas: viven en un JSON fuera del repo (para que editarlas no ensucie el
-     * árbol de git). Vacío = storage/app/private/catalogs/companies.json.
-     */
-    /*
-     * Publicación por túnel (ngrok): cuando el vhost marca PUBLIC_IMAGES_ONLY, el panel
-     * responde 404 y solo pasa /img. Acá queda el valor para pruebas.
-     */
-    'public_images_only' => env('PUBLIC_IMAGES_ONLY', false),
-
-    'companies' => [
-        'path' => env('COMPANIES_CATALOG_PATH'),
-    ],
-
     'notifications' => [
         'sales_role' => 'ventas',
         'recipient_roles' => ['super_admin', 'Administrativo'],
         'group_minutes' => 5,
     ],
+
+    /*
+     * Empresas: viven en un JSON fuera del repo (para que editarlas no ensucie el
+     * árbol de git). Vacío = storage/app/private/catalogs/companies.json.
+     */
+    'companies' => [
+        'path' => env('COMPANIES_CATALOG_PATH'),
+    ],
+
+    /*
+     * Publicación por túnel: cuando el vhost marca PUBLIC_IMAGES_ONLY, el panel
+     * responde 404 y solo pasa /img. Acá queda el valor para pruebas.
+     */
+    'public_images_only' => env('PUBLIC_IMAGES_ONLY', false),
+
+    /*
+     * Quién puede sacar un adjunto afuera (URL pública para publicaciones).
+     * Los clientes quedan fuera a propósito: sus comprobantes e identificaciones
+     * no se publican nunca.
+     */
+    'public_attachments' => [
+        'article' => 'App\Models\Article',
+    ],
+
+    /*
+     * De dónde salen las URLs públicas (fotos para compartir).
+     *
+     * Si está vacío se usa la misma dirección del panel (APP_URL). Con un dominio
+     * propio conviene un nombre aparte —por ejemplo https://media.tudominio.com—
+     * para que ese nombre sirva SOLO las imágenes y el panel no quede expuesto.
+     */
+    'media_url' => env('MEDIA_URL'),
 
     /*
     |--------------------------------------------------------------------------
