@@ -33,130 +33,60 @@ túnel que salga desde la VM. La segunda es la que se usa acá.
 
 ```
 Panel (todo el sistema)
-  ├─ Red del taller    http://192.168.0.50/admin        (Apache, vhost interno)
-  └─ Tailscale         https://<maquina>.<tailnet>.ts.net/admin
-     Restringido por IP: 192.168.0.0/24 + 100.64.0.0/10 + localhost
+  └─ Red del taller    http://192.168.0.50/admin     (Apache, restringido por IP)
 
 Imágenes públicas (solo /img/<token>/<archivo>)
-  └─ Tailscale Funnel  https://<maquina>.<tailnet>.ts.net/img/...
-     Apache sirve un vhost aparte que responde SOLO a /img y devuelve 403 en el resto
+  └─ ngrok (HTTPS)     https://<subdominio>.ngrok-free.app/img/...
+     El túnel apunta a 127.0.0.1:8081, un vhost que marca PUBLIC_IMAGES_ONLY=1:
+     Laravel responde 404 a todo lo que no sea /img.
 ```
 
-El panel no se expone a internet en ningún caso; lo único público es la ruta de imágenes,
-que ya está protegida por token y responde 404 cuando la foto se despublica.
+Tailscale se descartó: la cuenta del taller no habilita certificados HTTPS, y sin eso no
+hay Funnel. Se desinstala con `scripts/quitar-tailscale.sh`.
 
-## Paso 1 — Entrar a Tailscale (una vez, con tu cuenta)
-
-En la VM, con tu contraseña de sudo:
+## Paso 1 — Quitar Tailscale y dejar el panel en la red del taller
 
 ```bash
-sudo tailscale up
+sudo bash /var/www/AdmindashBoardFilament/scripts/quitar-tailscale.sh
 ```
 
-Imprime una URL (`https://login.tailscale.com/a/...`): abrila en el navegador y autorizá la
-máquina. Después, para no necesitar sudo en cada consulta:
+Deja el panel en `http://192.168.0.50/admin`, sin túnel y sin el nombre de Tailscale.
+
+## Paso 2 — ngrok (una cuenta gratis, sin dominio propio)
+
+1. Cuenta en `ngrok.com` (GitHub o email).
+2. Copiar el **authtoken** del panel de ngrok y, en la VM, como usuario normal:
 
 ```bash
-sudo tailscale set --operator=$USER
-tailscale status
+ngrok config add-authtoken <tu-token>
 ```
 
-En el panel de Tailscale (admin console) hay que tener activado **MagicDNS** y
-**HTTPS Certificates** para poder usar `tailscale cert` y `funnel`.
-
-## Paso 2 — Cerrar el panel a la red del taller
-
-Guardar el vhost actual y reemplazarlo por este (`/etc/apache2/sites-available/admindashboard.conf`):
-
-```apache
-<VirtualHost *:80>
-    ServerAdmin admin@localhost
-    ServerName quantum.test
-    ServerAlias 192.168.0.50
-    DocumentRoot /var/www/AdmindashBoardFilament/public
-
-    <Directory /var/www/AdmindashBoardFilament/public>
-        Options FollowSymLinks
-        AllowOverride All
-        Require all granted
-    </Directory>
-
-    # Solo la red del taller, la red de Tailscale (100.64.0.0/10) y la propia máquina.
-    <Location />
-        Require ip 127.0.0.1 ::1 192.168.0.0/24 100.64.0.0/10
-    </Location>
-
-    ErrorLog ${APACHE_LOG_DIR}/admindashboard_error.log
-    CustomLog ${APACHE_LOG_DIR}/admindashboard_access.log combined
-</VirtualHost>
-```
-
-Y sacar el vhost de desarrollo del primer lugar (es el que contesta 503 a cualquier nombre):
+3. Elegir el dominio fijo gratis que da ngrok (Panel → Domains, algo como
+   `quantum-algo.ngrok-free.app`) y correr:
 
 ```bash
-sudo mv /etc/apache2/sites-enabled/admindashboard-dev.conf \
-        /etc/apache2/sites-enabled/z-admindashboard-dev.conf
-sudo apache2ctl configtest && sudo systemctl reload apache2
+sudo bash /var/www/AdmindashBoardFilament/scripts/configurar-ngrok.sh quantum-algo.ngrok-free.app
 ```
 
-Comprobación: desde otra computadora del taller, `http://192.168.0.50/admin` tiene que
-abrir el login (antes daba 503).
-
-## Paso 3 — Imágenes públicas solo por /img (después de mergear la rama de imágenes)
-
-Vhost aparte, en un puerto que solo escucha en localhost; Funnel es el único que lo publica:
-
-```apache
-Listen 127.0.0.1:8081
-
-<VirtualHost 127.0.0.1:8081>
-    ServerName imagenes
-    DocumentRoot /var/www/AdmindashBoardFilament/public
-
-    <Directory /var/www/AdmindashBoardFilament/public>
-        Options FollowSymLinks
-        AllowOverride All
-        Require all granted
-    </Directory>
-
-    # Lo único que se publica: la ruta de imágenes.
-    <Location />
-        Require all denied
-    </Location>
-    <Location /img>
-        Require all granted
-    </Location>
-
-    ErrorLog ${APACHE_LOG_DIR}/imagenes_error.log
-    CustomLog ${APACHE_LOG_DIR}/imagenes_access.log combined
-</VirtualHost>
-```
-
-```bash
-sudo a2ensite imagenes && sudo apache2ctl configtest && sudo systemctl reload apache2
-tailscale funnel --bg 8081          # primera vez: pide confirmar en el navegador
-tailscale funnel status
-```
-
-La URL queda como `https://<maquina>.<tailnet>.ts.net/img/<token>/<archivo>` y el
-certificado lo emite Tailscale: no hay Let's Encrypt, no hay puerto abierto, no hay
-DuckDNS.
+Eso instala el binario si falta, crea el vhost de solo-imágenes, deja el túnel como
+servicio systemd y verifica que `https://<dominio>/admin/login` dé **404** mientras
+`https://<dominio>/img/...` llega a la aplicación.
 
 ## Lo que NO se hace
 
 - Abrir puertos en el router: no sirve con CGNAT y expone el panel.
-- DuckDNS: apunta a una IP que no llega (ver arriba).
+- DuckDNS: apunta a una IP que no llega (el router está detrás de CGNAT).
 - Certificado de Let's Encrypt por HTTP: necesita el puerto 80 público, que acá no existe.
 
 ## Verificación
 
 ```bash
-# 1. El panel responde en la red del taller y NO fuera de ella
+# 1. El panel responde en la red del taller
 curl -s -o /dev/null -w "%{http_code}\n" -H "Host: quantum.test" http://192.168.0.50/admin/login   # 200
 
-# 2. El vhost de imágenes rechaza todo lo que no sea /img
-curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8081/admin/login                          # 403
+# 2. Por el túnel el panel no existe
+curl -s -o /dev/null -w "%{http_code}\n" https://<dominio>.ngrok-free.app/admin/login              # 404
 
-# 3. La URL pública de una imagen publicada
-curl -s -o /dev/null -w "%{http_code}\n" https://<maquina>.<tailnet>.ts.net/img/<token>/foto.jpg    # 200
+# 3. La imagen publicada sí
+curl -s -o /dev/null -w "%{http_code}\n" https://<dominio>.ngrok-free.app/img/<token>/foto.jpg    # 200
 ```

@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'attachments.access' => \App\Http\Middleware\EnsureAttachmentAccess::class,
         ]);
+
+        // Solo actúa cuando el vhost del túnel marca PUBLIC_IMAGES_ONLY=1: ahí el panel
+        // queda fuera y únicamente responde /img (ver scripts/configurar-ngrok.sh).
+        $middleware->append(\App\Http\Middleware\OnlyPublicImages::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //

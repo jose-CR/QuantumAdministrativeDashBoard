@@ -52,6 +52,12 @@ return [
      * Empresas: viven en un JSON fuera del repo (para que editarlas no ensucie el
      * árbol de git). Vacío = storage/app/private/catalogs/companies.json.
      */
+    /*
+     * Publicación por túnel (ngrok): cuando el vhost marca PUBLIC_IMAGES_ONLY, el panel
+     * responde 404 y solo pasa /img. Acá queda el valor para pruebas.
+     */
+    'public_images_only' => env('PUBLIC_IMAGES_ONLY', false),
+
     'companies' => [
         'path' => env('COMPANIES_CATALOG_PATH'),
     ],
