@@ -19,6 +19,7 @@
 set -euo pipefail
 
 SUBDOMINIO="${1:-}"
+USUARIO="${SUDO_USER:-quantumdev}"
 RAIZ="/var/www/AdmindashBoardFilament"
 SITIOS="/etc/apache2/sites-available"
 SERVICIO="tunel-imagenes"
@@ -77,6 +78,8 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# Con el usuario del taller, no root: serveo pide clave SSH y root no tiene.
+User=$USUARIO
 # Keep-alive: sin esto el servicio cierra el túnel por inactividad (tunnel activity timeout).
 ExecStart=/usr/bin/ssh \\
     -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \\
