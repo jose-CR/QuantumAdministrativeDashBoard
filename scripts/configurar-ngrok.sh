@@ -6,14 +6,15 @@
 #
 # Antes, una vez:
 #   - cuenta gratis en ngrok.com
-#   - ngrok config add-authtoken <tu-token>      (lo copiás de tu panel de ngrok)
+#   - sudo ngrok config add-authtoken <tu-token>   (el token está en tu panel de ngrok)
 #
 # Qué hace:
 #   1. Instala el binario de ngrok si falta.
-#   2. Crea un vhost local en 127.0.0.1:8081 con PUBLIC_IMAGES_ONLY=1: el panel
+#   2. Comprueba que haya token (en la configuración de root).
+#   3. Crea un vhost local en 127.0.0.1:8081 con PUBLIC_IMAGES_ONLY=1: el panel
 #      responde 404 ahí y solo pasa /img.
-#   3. Deja un servicio systemd que levanta el túnel al arrancar.
-#   4. Verifica: el panel por el túnel da 404 y /img llega a la aplicación.
+#   4. Deja un servicio systemd que levanta el túnel al arrancar.
+#   5. Verifica: el panel por el túnel da 404 y /img llega a la aplicación.
 #
 set -euo pipefail
 
@@ -34,12 +35,6 @@ if [[ -z "$DOMINIO" ]]; then
     exit 1
 fi
 
-if [[ ! -f "$CONF" ]]; then
-    echo "No hay token de ngrok. Primero, como tu usuario:" >&2
-    echo "  ngrok config add-authtoken <tu-token>" >&2
-    exit 1
-fi
-
 # --- 1. binario ---------------------------------------------------------------------
 if ! command -v ngrok >/dev/null 2>&1; then
     echo "Instalando ngrok..."
@@ -48,7 +43,19 @@ if ! command -v ngrok >/dev/null 2>&1; then
 fi
 ngrok version
 
-# --- 2. vhost de solo imágenes ------------------------------------------------------
+# --- 2. token (va en la configuración de root, que es la que usa el servicio) --------
+if [[ ! -f "$CONF" ]]; then
+    cat >&2 <<AVISO
+Falta el token de ngrok en la configuración de root. Corré esto (una vez):
+
+  sudo ngrok config add-authtoken <tu-token>
+
+El token está en ngrok.com → Universal Gateway → Your Authtoken.
+AVISO
+    exit 1
+fi
+
+# --- 3. vhost de solo imágenes ------------------------------------------------------
 cat > "$SITIOS/imagenes.conf" <<APACHE
 Listen 127.0.0.1:8081
 
@@ -82,7 +89,7 @@ fi
 systemctl reload apache2
 echo "vhost de imágenes listo en 127.0.0.1:8081 (solo /img)."
 
-# --- 3. túnel como servicio ---------------------------------------------------------
+# --- 4. túnel como servicio ---------------------------------------------------------
 cat > "$CONF" <<YAML
 version: "3"
 tunnels:
@@ -112,7 +119,7 @@ systemctl daemon-reload
 systemctl enable --now ngrok-imagenes >/dev/null 2>&1
 sleep 4
 
-# --- 4. verificación ----------------------------------------------------------------
+# --- 5. verificación ----------------------------------------------------------------
 echo
 echo -n "panel por el túnel (debe ser 404):            "
 curl -s -o /dev/null -w "%{http_code}\n" -m 25 "https://$DOMINIO/admin/login"
