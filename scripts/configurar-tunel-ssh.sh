@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 #
-# Publica SOLO /img por HTTPS con un túnel SSH (localhost.run / serveo). Sin cuenta,
-# sin instalar nada y sin abrir puertos: funciona detrás de CGNAT.
+# Publica SOLO /img por HTTPS con un túnel SSH (serveo.net). Sin cuenta, sin instalar
+# nada y sin abrir puertos: funciona detrás de CGNAT.
 #
 #     sudo bash scripts/configurar-tunel-ssh.sh [subdominio]
 #
-# Sin argumento pide un subdominio al azar. Con argumento intenta ese nombre
-# (ej. `quantum` → https://quantum.lhr.life). Ojo: los nombres fijos dependen del
-# servicio; si está tomado, cae a uno al azar y el script lo informa.
+# Sin argumento el servicio asigna una URL al azar (estable mientras la IP no cambie).
+# Con argumento intenta un nombre fijo (ej. `quantum` → https://quantum.serveo.net), pero
+# serveo solo lo respeta si registraste tu clave SSH desde console.serveo.net; si no,
+# cae a la URL al azar y el script lo dice.
 #
 # Qué hace:
 #   1. Crea el vhost 127.0.0.1:8081 con PUBLIC_IMAGES_ONLY=1 (el panel da 404 ahí y solo
@@ -22,6 +23,7 @@ RAIZ="/var/www/AdmindashBoardFilament"
 SITIOS="/etc/apache2/sites-available"
 SERVICIO="tunel-imagenes"
 DESTINO="${SUBDOMINIO:-x}:80:localhost:8081"
+HOST_TUNEL="serveo.net"
 
 if [[ $EUID -ne 0 ]]; then
     echo "Corrélo con sudo:  sudo bash scripts/configurar-tunel-ssh.sh [subdominio]" >&2
@@ -78,7 +80,7 @@ Type=simple
 ExecStart=/usr/bin/ssh -NT \\
     -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \\
     -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new \\
-    -R $DESTINO nokey@localhost.run
+    -R $DESTINO $HOST_TUNEL
 Restart=always
 RestartSec=10
 
@@ -92,7 +94,7 @@ systemctl restart "$SERVICIO"
 sleep 8
 
 # --- 3. URL y verificación ----------------------------------------------------------
-URL="$(journalctl -u "$SERVICIO" -n 40 --no-pager 2>/dev/null | grep -oE 'https://[a-z0-9.-]+\.(lhr\.life|localhost\.run|serveo\.net)' | tail -1 || true)"
+URL="$(journalctl -u "$SERVICIO" -n 40 --no-pager 2>/dev/null | grep -oE 'https://[a-z0-9.-]+\.(serveousercontent\.com|lhr\.life)' | tail -1 || true)"
 
 if [[ -z "$URL" ]]; then
     echo "No pude leer la URL del registro. Mirá la salida con:" >&2
