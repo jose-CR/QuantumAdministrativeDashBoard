@@ -83,7 +83,7 @@ User=$USUARIO
 # Keep-alive: sin esto el servicio cierra el túnel por inactividad (tunnel activity timeout).
 ExecStart=/usr/bin/ssh \\
     -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \\
-    -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new -o BatchMode=yes \\
+    -o ExitOnForwardFailure=yes -o StrictHostKeyChecking=accept-new \\
     -R $DESTINO $HOST_TUNEL
 Restart=always
 RestartSec=10
