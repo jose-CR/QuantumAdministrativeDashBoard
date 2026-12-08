@@ -73,6 +73,7 @@ return [
         'installments_count' => 'Número de cuotas',
         'interest_auto' => 'Calculado (según la cuota)',
         'interest_fixed' => 'Fijo (tasa pactada)',
+        'salesperson_help' => 'Quién vendió el crédito. Si no aparece en la lista, se crea desde el mismo select y queda como empleado vendedor.',
         'rate_per_installment' => 'Tasa por cuota',
     ],
 

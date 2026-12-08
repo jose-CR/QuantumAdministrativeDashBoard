@@ -238,6 +238,12 @@ class CustomerInfoList
                             ->label(__('resources.clients.fields.start_date'))
                             ->date('d/m/Y'),
 
+                        // Quién vendió. Los créditos viejos no lo tienen guardado:
+                        // se muestra vacío en vez de inventar un nombre.
+                        TextEntry::make('activeCredit.salesperson')
+                            ->label(__('resources.clients.fields.salesperson'))
+                            ->placeholder('—'),
+
                         TextEntry::make('credit_progress')
                             ->label(__('resources.clients.fields.credit_progress'))
                             ->state(function (Customer $record): string {

@@ -8,6 +8,7 @@ use App\Models\Customer;
 use App\Models\Transportation;
 use App\Services\LoanCalculatorService;
 use App\Support\ElSalvadorCatalogo;
+use App\Support\Salespeople;
 use App\Utils\Filament\FilamentSearch;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -539,6 +540,29 @@ class LoansForm
                                         'yearly' => __('resources.credits.periodicities.yearly'),
                                     ])
                                     ->required(),
+
+                                // Quién vendió. La lista son los empleados vendedores
+                                // (código VEN-); si el vendedor no está, se crea desde
+                                // el mismo select y queda como empleado.
+                                Select::make('salesperson')
+                                    ->label(__('resources.credits.credits.salesperson'))
+                                    ->searchable()
+                                    ->getSearchResultsUsing(fn (string $search, ?string $state): array => array_replace(
+                                        filled($state) ? [$state => $state] : [],
+                                        Salespeople::search($search),
+                                    ))
+                                    ->getOptionLabelUsing(fn (?string $value): ?string => $value)
+                                    ->native(false)
+                                    ->helperText(__('ui.credits.salesperson_help'))
+                                    ->createOptionForm([
+                                        TextInput::make('name')
+                                            ->label(__('ui.inflow.new_salesperson'))
+                                            ->required()
+                                            ->minLength(2)
+                                            ->maxLength(255),
+                                    ])
+                                    ->createOptionModalHeading(__('ui.inflow.new_salesperson'))
+                                    ->createOptionUsing(fn (array $data): string => Salespeople::create($data['name'])),
 
                                 DatePicker::make('start_date')
                                     ->label(__('resources.credits.credits.start_date'))

@@ -75,6 +75,8 @@ class Credit extends Model
         'payment_month',         // Mes de pago (si aplica)
 
         'status',                // Estado del crédito (activo, cerrado, refinanciado, etc.)
+
+        'salesperson',           // Quién vendió (nombre del empleado vendedor)
     ];
 
     /**

@@ -202,6 +202,7 @@ return [
             'pending_balance' => 'Pending Balance',
             'start_date' => 'Start Date',
             'payment_day' => 'Payment Day',
+            'salesperson' => 'Salesperson',
             'periodicity' => 'Payment Frequency',
 
             'status' => [
@@ -464,6 +465,7 @@ return [
             'pending_balance' => 'Pending balance',
             'periodicity' => 'Payment frequency',
             'refinanced_from' => 'Refinanced from',
+            'salesperson' => 'Salesperson',
             'start_date' => 'Start date',
             'status' => 'Status',
             'total_amount' => 'Total amount',

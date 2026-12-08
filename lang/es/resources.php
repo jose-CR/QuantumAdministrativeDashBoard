@@ -203,6 +203,7 @@ return [
             'pending_balance' => 'Saldo pendiente',
             'start_date' => 'Fecha de inicio',
             'payment_day' => 'Día de pago',
+            'salesperson' => 'Vendedor',
             'periodicity' => 'Frecuencia de pago',
 
             'status' => [
@@ -469,6 +470,7 @@ return [
             'start_date' => 'Fecha de inicio',
             'payment_day' => 'Día de pago',
             'payment_month' => 'Mes de pago',
+            'salesperson' => 'Vendedor',
             'originalCredit' => 'Crédito original',
         ],
 

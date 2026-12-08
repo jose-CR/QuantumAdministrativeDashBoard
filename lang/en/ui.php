@@ -73,6 +73,7 @@ return [
         'installments_count' => 'Number of installments',
         'interest_auto' => 'Calculated (from the installment)',
         'interest_fixed' => 'Fixed (agreed rate)',
+        'salesperson_help' => 'Who sold the credit. If they are not in the list, create them from the same select and they become a salesperson employee.',
         'rate_per_installment' => 'Rate per installment',
     ],
 
