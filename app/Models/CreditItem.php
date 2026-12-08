@@ -45,6 +45,12 @@ class CreditItem extends Model
         });
 
         static::deleted(function (CreditItem $item): void {
+            // Si el crédito fue devuelto, el bien ya volvió al inventario al registrar
+            // la devolución: sumarlo otra vez inventaría doble.
+            if ($item->credit?->status === 'returned') {
+                return;
+            }
+
             $item->moveStock($item->quantityInStock());
         });
 
@@ -131,6 +137,42 @@ class CreditItem extends Model
         Article::query()
             ->whereKey($id)
             ->increment('stock', $delta);
+    }
+
+
+    /**
+     * Devuelve el bien al inventario cuando el crédito se devuelve.
+     *
+     *  - Unidad con serie (vehículo): vuelve a «disponible», así se puede vender otra vez.
+     *  - Artículo por cantidad: se repone el stock que salió al crear el crédito.
+     *
+     * Devuelve true si movió algo, para poder avisarlo en pantalla.
+     */
+    public function returnToInventory(): bool
+    {
+        $item = $this->item;
+
+        if ($item instanceof ArticleUnit) {
+            if ($item->status === 'available') {
+                return false;
+            }
+
+            $item->update(['status' => 'available']);
+
+            return true;
+        }
+
+        if ($item instanceof Article && $item->usesStock()) {
+            $cantidad = $this->quantityInStock();
+
+            if ($cantidad > 0) {
+                Article::query()->whereKey($item->getKey())->increment('stock', $cantidad);
+
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

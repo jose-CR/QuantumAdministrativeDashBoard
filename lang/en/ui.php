@@ -589,5 +589,6 @@ return [
         'failed' => 'The return could not be registered',
         'done_title' => 'Return registered',
         'done_body' => 'Credit #:id is now «Returned»: :count unpaid installment(s) totalling $:amount were cancelled.',
+        'inventory_returned' => ':count item went back to inventory.|:count items went back to inventory.',
     ],
 ];

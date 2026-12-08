@@ -69,8 +69,10 @@ class ReturnCreditAction extends Action
                     ->rows(3),
             ])
             ->action(function (Model $record, array $data): void {
+                $servicio = app(ReturnCreditService::class);
+
                 try {
-                    app(ReturnCreditService::class)->execute(
+                    $servicio->execute(
                         $record,
                         $data['returned_at'] ?? null,
                         $data['return_reason'] ?? null,
@@ -79,13 +81,22 @@ class ReturnCreditAction extends Action
                     Alert::fromRule($error, __('ui.return_credit.failed'));
                 }
 
+                $mensaje = __('ui.return_credit.done_body', [
+                    'id' => $record->getKey(),
+                    'count' => (int) $record->return_unpaid_installments,
+                    'amount' => number_format((float) $record->return_unpaid_amount, 2),
+                ]);
+
+                if ($servicio->bienesDevueltos > 0) {
+                    $mensaje .= ' ' . trans_choice(
+                        'ui.return_credit.inventory_returned',
+                        $servicio->bienesDevueltos,
+                    );
+                }
+
                 Notification::make()
                     ->title(__('ui.return_credit.done_title'))
-                    ->body(__('ui.return_credit.done_body', [
-                        'id' => $record->getKey(),
-                        'count' => (int) $record->return_unpaid_installments,
-                        'amount' => number_format((float) $record->return_unpaid_amount, 2),
-                    ]))
+                    ->body($mensaje)
                     ->success()
                     ->send();
 

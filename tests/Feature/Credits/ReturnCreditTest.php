@@ -5,6 +5,9 @@ namespace Tests\Feature\Credits;
 use App\Filament\Admin\Resources\Credits\Loans\Pages\ListLoans;
 use App\Models\Credit;
 use App\Models\Customer;
+use App\Models\Article;
+use App\Models\ArticleUnit;
+use App\Models\Category;
 use App\Models\Installment;
 use App\Services\Credits\ReturnCreditService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -99,6 +102,57 @@ class ReturnCreditTest extends TestCase
 
         $this->assertFalse(Credit::query()->overdue()->whereKey($credito->id)->exists());
         $this->assertNull($cliente->fresh()->activeCredit);
+    }
+
+    public function test_la_unidad_devuelta_vuelve_a_estar_disponible(): void
+    {
+        $cliente = Customer::factory()->create();
+        $credito = $this->creditoConCuotas($cliente);
+
+        $unidad = ArticleUnit::factory()->create(['status' => 'sold']);
+        $credito->items()->create([
+            'item_type' => ArticleUnit::class,
+            'item_id' => $unidad->id,
+            'price' => 900,
+            'quantity' => 1,
+        ]);
+
+        app(ReturnCreditService::class)->execute($credito);
+
+        $this->assertSame('available', $unidad->fresh()->status);
+    }
+
+    public function test_el_stock_de_un_articulo_por_cantidad_se_repone_una_sola_vez(): void
+    {
+        $cliente = Customer::factory()->create();
+        $credito = $this->creditoConCuotas($cliente);
+
+        $articulo = Article::query()->create([
+            'category_id' => Category::factory()->create()->id,
+            'name' => 'Batería 60V',
+            'tracking' => Article::TRACKING_NONE,
+            'cash_price' => 100,
+            'stock' => 10,
+        ]);
+
+        $credito->items()->create([
+            'item_type' => Article::class,
+            'item_id' => $articulo->id,
+            'price' => 100,
+            'quantity' => 2,
+        ]);
+
+        // Al entrar al crédito salieron 2 del stock.
+        $this->assertSame(8, (int) $articulo->fresh()->stock);
+
+        app(ReturnCreditService::class)->execute($credito);
+
+        $this->assertSame(10, (int) $articulo->fresh()->stock);
+
+        // Si después se borra el crédito devuelto, el stock no se suma otra vez.
+        $credito->items()->get()->each(fn ($item) => $item->delete());
+
+        $this->assertSame(10, (int) $articulo->fresh()->stock);
     }
 
     public function test_un_credito_ya_cerrado_no_se_puede_devolver(): void

@@ -26,6 +26,9 @@ use Illuminate\Support\Carbon;
  */
 class ReturnCreditService
 {
+    /** Cuántos bienes volvieron al inventario en la última devolución. */
+    public int $bienesDevueltos = 0;
+
     public function execute(Credit $credit, ?string $fecha = null, ?string $motivo = null): Credit
     {
         if ($credit->status !== 'active') {
@@ -44,6 +47,15 @@ class ReturnCreditService
             'status' => 'cancelled',
             'remaining_balance' => 0,
         ]));
+
+        // El bien vuelve al inventario: la unidad queda disponible para venderla otra
+        // vez y, si era un artículo por cantidad, se repone el stock.
+        $bienesDevueltos = $credit->items()
+            ->get()
+            ->filter(fn (\App\Models\CreditItem $item): bool => $item->returnToInventory())
+            ->count();
+
+        $this->bienesDevueltos = $bienesDevueltos;
 
         $credit->update([
             'status' => 'returned',

@@ -589,5 +589,6 @@ return [
         'failed' => 'No se pudo registrar la devolución',
         'done_title' => 'Devolución registrada',
         'done_body' => 'El crédito #:id quedó como «Devuelto»: :count cuota(s) sin pagar por $:amount fueron canceladas.',
+        'inventory_returned' => ':count bien volvió al inventario.|:count bienes volvieron al inventario.',
     ],
 ];
