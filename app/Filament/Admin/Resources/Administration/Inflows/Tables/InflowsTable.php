@@ -107,6 +107,10 @@ class InflowsTable
                     ->color(fn (Inflow $record): string => $record->credit
                         ? CreditStatus::color($record->credit->status)
                         : 'gray')
+                    // Oculta por defecto: las entradas viejas no tienen crédito y la
+                    // columna solo mostraba guiones. Se activa desde el selector de
+                    // columnas cuando se necesita.
+                    ->toggleable(isToggledHiddenByDefault: true)
                     ->placeholder('—'),
 
                 TextColumn::make('salesperson')
@@ -115,15 +119,18 @@ class InflowsTable
                     ->searchable(),
 
                 // Etiquetas del ingreso (tipo inflow). Se editan con la acción
-                // «Etiquetas» del menú de cada fila.
-                TagsColumn::make(TagTypes::INFLOW, __('ui.tags.plural')),
+                // «Etiquetas» del menú de cada fila. Oculta por defecto para no
+                // ocupar ancho mientras no se usen.
+                TagsColumn::make(TagTypes::INFLOW, __('ui.tags.plural'))
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('items_count')
                     ->label(__('ui.tables.items'))
                     ->counts('items')
                     ->badge()
                     ->color(fn (int $state): string => $state > 0 ? 'info' : 'gray')
-                    ->formatStateUsing(fn (int $state): string => $state > 0 ? "{$state} artículo(s)" : '—'),
+                    ->formatStateUsing(fn (int $state): string => $state > 0 ? "{$state} artículo(s)" : '—')
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('attachments_count')
                     ->label(__('resources.flow.attachment'))
