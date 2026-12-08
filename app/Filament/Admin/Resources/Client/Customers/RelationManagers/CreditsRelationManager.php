@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Client\Customers\RelationManagers;
 
 use App\Filament\Admin\Actions\RefinanceCreditAction;
+use App\Filament\Admin\Actions\ReturnCreditAction;
 use App\Models\Credit;
 use App\Support\CreditStatus;
 use Filament\Actions\ViewAction;
@@ -162,6 +163,9 @@ class CreditsRelationManager extends RelationManager
                     ]),
 
                 RefinanceCreditAction::make(),
+
+                // Devolución del bien: el crédito queda en el historial como «Devuelto».
+                ReturnCreditAction::make(),
             ]);
     }
 }

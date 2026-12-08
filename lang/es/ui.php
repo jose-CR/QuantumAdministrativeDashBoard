@@ -573,4 +573,18 @@ return [
         'duplicate_title' => 'Factura duplicada',
         'duplicate_body' => 'Ya hay un ingreso con la misma fecha, cliente y número: :date · :customer · :code (ingreso #:id). Revisá el comprobante antes de cargarlo otra vez.',
     ],
+
+    'return_credit' => [
+        'action' => 'Devolución',
+        'heading' => 'Devolver el bien del crédito #:id',
+        'description' => 'El cliente entrega el bien. El crédito queda en el historial como «Devuelto»: se cancelan las cuotas impagas y el saldo pasa a cero. Lo ya pagado no se toca.',
+        'submit' => 'Registrar devolución',
+        'date' => 'Fecha de la devolución',
+        'reason' => 'Motivo',
+        'reason_help' => 'Opcional. Por qué se devolvió: falla, arrepentimiento, acuerdo con el cliente…',
+        'not_active' => 'Solo se puede devolver un crédito activo.',
+        'failed' => 'No se pudo registrar la devolución',
+        'done_title' => 'Devolución registrada',
+        'done_body' => 'El crédito #:id quedó como «Devuelto» y sus cuotas impagas fueron canceladas.',
+    ],
 ];

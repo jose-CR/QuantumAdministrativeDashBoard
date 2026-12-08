@@ -573,4 +573,18 @@ return [
         'duplicate_title' => 'Duplicate invoice',
         'duplicate_body' => 'An inflow already exists with the same date, customer and number: :date · :customer · :code (inflow #:id). Check the receipt before entering it again.',
     ],
+
+    'return_credit' => [
+        'action' => 'Return',
+        'heading' => 'Return the item of credit #:id',
+        'description' => 'The customer gives the item back. The credit stays in the history as «Returned»: unpaid installments are cancelled and the balance goes to zero. Payments already made are kept.',
+        'submit' => 'Register return',
+        'date' => 'Return date',
+        'reason' => 'Reason',
+        'reason_help' => 'Optional. Why it was returned: defect, change of mind, agreement with the customer…',
+        'not_active' => 'Only an active credit can be returned.',
+        'failed' => 'The return could not be registered',
+        'done_title' => 'Return registered',
+        'done_body' => 'Credit #:id is now «Returned» and its unpaid installments were cancelled.',
+    ],
 ];

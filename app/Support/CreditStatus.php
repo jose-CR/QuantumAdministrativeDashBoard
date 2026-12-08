@@ -21,6 +21,7 @@ class CreditStatus
             'pending' => __('resources.statuses.credit.pending'),
             'paid' => __('resources.statuses.credit.paid'),
             'defaulted' => __('resources.statuses.credit.defaulted'),
+            'returned' => __('resources.statuses.credit.returned'),
             default => (string) $state,
         };
     }
@@ -35,6 +36,7 @@ class CreditStatus
             'pending' => 'warning',
             'paid' => 'info',
             'defaulted' => 'danger',
+            'returned' => 'gray',
             default => 'gray',
         };
     }

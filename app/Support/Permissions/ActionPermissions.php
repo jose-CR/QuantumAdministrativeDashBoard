@@ -20,6 +20,8 @@ final class ActionPermissions
 
     public const PAY_INSTALLMENT = 'Use:PayInstallment';
 
+    public const RETURN_CREDIT = 'Use:ReturnCredit';
+
     public const CASH_REPORT = 'Use:CashReport';
 
     public const ACCOUNT_STATEMENT = 'Use:AccountStatement';
@@ -56,6 +58,7 @@ final class ActionPermissions
             self::CREATE_CREDIT => 'Crear crédito desde la ficha',
             self::REFINANCE_CREDIT => 'Refinanciar crédito',
             self::PAY_INSTALLMENT => 'Registrar pago de cuota',
+            self::RETURN_CREDIT => 'Registrar devolución del bien',
             self::CASH_REPORT => 'Reporte de caja',
             self::ACCOUNT_STATEMENT => 'Estado de cuenta del cliente',
             self::OVERDUE_STATEMENT => 'Créditos vencidos (Excel)',

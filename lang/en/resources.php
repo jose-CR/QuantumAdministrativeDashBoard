@@ -143,6 +143,7 @@ return [
             'pending' => 'Pending',
             'paid' => 'Paid',
             'defaulted' => 'Defaulted',
+            'returned' => 'Returned',
         ],
     ],
 

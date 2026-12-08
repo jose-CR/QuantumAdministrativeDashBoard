@@ -77,6 +77,9 @@ class Credit extends Model
         'status',                // Estado del crédito (activo, cerrado, refinanciado, etc.)
 
         'salesperson',           // Quién vendió (nombre del empleado vendedor)
+
+        'returned_at',           // Cuándo se devolvió el bien
+        'return_reason',         // Por qué se devolvió
     ];
 
     /**
@@ -95,6 +98,7 @@ class Credit extends Model
     protected function casts(): array
     {
         return [
+            'returned_at' => 'date',
             'initial_amount'     => 'decimal:2',
             'down_payment'       => 'decimal:2',
             'financed_amount'    => 'decimal:2',

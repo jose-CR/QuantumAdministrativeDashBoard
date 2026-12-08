@@ -581,6 +581,9 @@ class LoansForm
                                         'active' => 'Activo',
                                         'completed' => 'Completado',
                                         'cancelled' => 'Cancelado',
+                                        // El crédito devuelto se muestra con su estado: al
+                                        // editar otro campo no tiene que volver a «Activo».
+                                        'returned' => __('resources.statuses.credit.returned'),
                                     ])
                                     ->default('active')
                                     ->disabled()

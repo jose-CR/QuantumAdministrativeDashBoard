@@ -142,6 +142,7 @@ return [
             'pending' => 'Pendiente',
             'paid' => 'Pagado',
             'defaulted' => 'En mora',
+            'returned' => 'Devuelto',
         ],
     ],
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Credits\Loans\Tables;
 
+use App\Filament\Admin\Actions\ReturnCreditAction;
 use App\Models\ArticleUnit;
 use App\Models\Transportation;
 use App\Support\CreditStatus;
@@ -124,6 +125,7 @@ class LoansTable
                 //
             ])
             ->recordActions([
+                ReturnCreditAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])
