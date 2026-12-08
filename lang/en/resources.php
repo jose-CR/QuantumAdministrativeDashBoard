@@ -503,6 +503,7 @@ return [
             'start_date' => 'Start Date',
             'payment_day' => 'Payment Day',
             'payment_month' => 'Payment Month',
+            'salesperson' => 'Salesperson',
             'originalCredit' => 'Original Credit',
         ],
 

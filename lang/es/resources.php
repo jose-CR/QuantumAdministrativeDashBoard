@@ -503,6 +503,7 @@ return [
                 'pending_balance' => 'Saldo pendiente',
                 'periodicity' => 'Frecuencia de pago',
                 'refinanced_from' => 'Refinanciado de',
+                'salesperson' => 'Vendedor',
                 'start_date' => 'Fecha de inicio',
                 'status' => 'Estado',
                 'total_amount' => 'Monto total',
