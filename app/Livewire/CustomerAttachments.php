@@ -69,6 +69,39 @@ class CustomerAttachments extends Component
         };
     }
 
+    /**
+     * Resumen del tab activo: cuántos grupos hay, cuántos archivos y cuánto pesan.
+     *
+     * @return array{grupos: string, cantidad: int, peso: string}
+     */
+    #[Computed]
+    public function resumen(): array
+    {
+        $archivos = collect($this->grupos)->flatMap(fn (array $grupo) => $grupo['archivos']);
+
+        return [
+            'grupos' => trans_choice('ui.attachments.groups_count', count($this->grupos)),
+            'cantidad' => $archivos->count(),
+            'peso' => $this->peso($archivos->sum(fn (Attachment $adjunto): int => (int) $adjunto->size)),
+        ];
+    }
+
+    /**
+     * Tamaño legible del conjunto (no de un archivo suelto).
+     */
+    protected function peso(int $bytes): string
+    {
+        if ($bytes < 1024) {
+            return $bytes . ' B';
+        }
+
+        if ($bytes < 1024 * 1024) {
+            return number_format($bytes / 1024, 0, ',', '.') . ' KB';
+        }
+
+        return number_format($bytes / (1024 * 1024), 1, ',', '.') . ' MB';
+    }
+
     public function delete(int $attachmentId, AttachmentService $service): void
     {
         // Solo lo que cuelga de este cliente, sus créditos o sus cuotas.
@@ -85,7 +118,7 @@ class CustomerAttachments extends Component
             $service->delete($hermano);
         }
 
-        unset($this->grupos, $this->counts);
+        unset($this->grupos, $this->counts, $this->resumen);
     }
 
     protected function creditAttachmentsQuery()
@@ -212,7 +245,7 @@ class CustomerAttachments extends Component
 
         return $archivos->isEmpty()
             ? []
-            : [['titulo' => 'Sin crédito asignado', 'archivos' => $archivos]];
+            : [['titulo' => __('ui.attachments.loose_group'), 'archivos' => $archivos]];
     }
 
     public function render()

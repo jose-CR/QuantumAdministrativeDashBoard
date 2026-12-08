@@ -234,6 +234,53 @@ class CustomerAttachmentsTest extends TestCase
         $this->assertDatabaseMissing('attachments', ['id' => $adjunto->id]);
     }
 
+    public function test_los_grupos_son_plegables_para_no_alargar_la_pagina(): void
+    {
+        Storage::fake('attachments');
+
+        [$cliente, $credito] = $this->clienteConCredito();
+        $credito->attachments()->create(['path' => 'a/uno.pdf', 'original_name' => 'uno.pdf']);
+
+        // Segundo crédito con su propio adjunto: dos grupos.
+        $otro = $cliente->credits()->create([
+            'initial_amount' => 200,
+            'financed_amount' => 200,
+            'installments' => 1,
+            'installment_amount' => 200,
+            'total_amount' => 200,
+            'pending_balance' => 200,
+            'start_date' => today()->toDateString(),
+            'payment_day' => 1,
+            'status' => 'active',
+        ]);
+        $otro->attachments()->create(['path' => 'a/dos.pdf', 'original_name' => 'dos.pdf']);
+
+        $componente = Livewire::test(CustomerAttachments::class, ['record' => $cliente])
+            ->call('setTab', 'credits')
+            ->assertOk();
+
+        // Cada grupo es un <details> cerrado: con muchos grupos la sección no crece.
+        $componente->assertSee('<details class="q-adj-grupo"', false);
+        $componente->assertDontSee('<details class="q-adj-grupo" open', false);
+
+        // El resumen suma el tab activo, no el total del cliente.
+        $this->assertSame(2, $componente->instance()->resumen['cantidad']);
+        $componente->assertSee('2 archivos');
+    }
+
+    public function test_un_solo_grupo_se_muestra_abierto(): void
+    {
+        Storage::fake('attachments');
+
+        [$cliente, $credito] = $this->clienteConCredito();
+        $credito->attachments()->create(['path' => 'a/unico.pdf', 'original_name' => 'unico.pdf']);
+
+        Livewire::test(CustomerAttachments::class, ['record' => $cliente])
+            ->call('setTab', 'credits')
+            ->assertOk()
+            ->assertSee('<details class="q-adj-grupo" open', false);
+    }
+
     public function test_la_ficha_del_cliente_monta_los_adjuntos(): void
     {
         $cliente = Customer::factory()->create();
