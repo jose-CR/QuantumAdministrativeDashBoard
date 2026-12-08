@@ -3,6 +3,8 @@
 namespace App\Filament\Admin\Resources\Administration\Inflows\Tables;
 
 use App\Filament\Admin\Resources\Administration\Inflows\InflowResource;
+use App\Filament\Admin\Actions\ManageTagsAction;
+use App\Filament\Concerns\TagsColumn;
 use App\Models\Customer;
 use App\Models\Employee;
 use App\Models\Inflow;
@@ -112,6 +114,10 @@ class InflowsTable
                     ->placeholder(__('ui.inflow.no_salesperson'))
                     ->searchable(),
 
+                // Etiquetas del ingreso (tipo inflow). Se editan con la acción
+                // «Etiquetas» del menú de cada fila.
+                TagsColumn::make(TagTypes::INFLOW, __('ui.tags.plural')),
+
                 TextColumn::make('items_count')
                     ->label(__('ui.tables.items'))
                     ->counts('items')
@@ -204,6 +210,8 @@ class InflowsTable
                         ]))
                         ->modalSubmitAction(false)
                         ->modalCancelActionLabel(__('resources.flow.close')),
+
+                    ManageTagsAction::make(TagTypes::INFLOW),
                 ])
             ])
             ->toolbarActions([

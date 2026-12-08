@@ -8,15 +8,18 @@ use App\Models\Credit;
 use App\Models\Customer;
 use App\Models\Inflow;
 use App\Models\Installment;
+use App\Models\Tag;
 use App\Support\ChargeTypes;
 use App\Support\CreditStatus;
 use App\Support\DocumentTypes;
 use App\Support\Salespeople;
+use App\Support\TagTypes;
 use App\Utils\Filament\FilamentSearch;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
@@ -116,6 +119,16 @@ class InflowForm
 
                         Textarea::make('description')
                             ->label(__('resources.flow.inflow.description'))
+                            ->columnSpanFull(),
+
+                        // Etiquetas del ingreso: se guardan con tipo «inflow», aparte
+                        // de las del cliente y de las de egresos.
+                        TagsInput::make('tags')
+                            ->label(__('ui.tags.plural'))
+                            ->placeholder(__('ui.tags.placeholder'))
+                            ->helperText(__('ui.tags.manage_help'))
+                            ->suggestions(fn (): array => Tag::getWithType(TagTypes::INFLOW)->pluck('name')->all())
+                            ->splitKeys(['Tab', ','])
                             ->columnSpanFull(),
                     ])
                     ->columns(2)
