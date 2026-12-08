@@ -7,7 +7,7 @@
     con cien cuotas no alarga la pagina: se abre el grupo que interesa y su lista
     hace scroll dentro del bloque.
 --}}
-<div class="q-adj">
+<div class="q-adj" x-data="{ ver: '', nombre: '' }" @keydown.escape.window="ver = ''">
 
     <style>
         .q-adj { display: flex; flex-direction: column; gap: 1rem; }
@@ -67,6 +67,43 @@
             padding: 2rem 1.5rem; text-align: center; font-size: .85rem; opacity: .7;
         }
         .q-adj-vacio svg { width: 1.75rem; height: 1.75rem; opacity: .5; }
+        .q-adj [x-cloak] { display: none !important; }
+        .q-adj-thumb-clic {
+            border: 0; padding: 0; cursor: zoom-in;
+            background: rgba(128, 128, 128, .12); font: inherit; color: inherit;
+        }
+        .q-adj-thumb-clic img { transition: transform .15s ease; }
+        .q-adj-thumb-clic:hover img { transform: scale(1.07); }
+        .q-adj-preview {
+            position: fixed; inset: 0; z-index: 60; padding: 1.5rem;
+            display: flex; align-items: center; justify-content: center;
+            background: rgba(0, 0, 0, .78);
+        }
+        .q-adj-preview-caja {
+            display: flex; flex-direction: column; max-width: min(92vw, 62rem);
+            max-height: 88vh; background: #0b0b0b; color: #f5f5f5;
+            border: 1px solid rgba(255, 255, 255, .14); border-radius: .9rem; overflow: hidden;
+        }
+        .q-adj-preview-cabeza {
+            display: flex; align-items: center; gap: .75rem;
+            padding: .6rem .5rem .6rem 1rem; border-bottom: 1px solid rgba(255, 255, 255, .1);
+        }
+        .q-adj-preview-nombre {
+            flex: 1; min-width: 0; font-size: .85rem; font-weight: 600;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+        .q-adj-preview-cuerpo { overflow: auto; display: grid; place-items: center; padding: .75rem; }
+        .q-adj-preview-cuerpo img { max-width: 100%; max-height: 70vh; border-radius: .4rem; display: block; }
+        .q-adj-preview-pie {
+            display: flex; justify-content: flex-end; gap: .5rem;
+            padding: .6rem 1rem; border-top: 1px solid rgba(255, 255, 255, .1);
+        }
+        .q-adj-preview-pie a, .q-adj-preview-pie button {
+            font-size: .78rem; padding: .35rem .7rem; border-radius: .5rem; cursor: pointer;
+            border: 1px solid rgba(255, 255, 255, .2); background: transparent;
+            color: #f5f5f5; text-decoration: none;
+        }
+        .q-adj-preview-pie a:hover, .q-adj-preview-pie button:hover { background: rgba(255, 255, 255, .1); }
         @media (max-width: 640px) {
             .q-adj-fila { align-items: flex-start; }
             .q-adj-grupo-titulo { white-space: normal; }
@@ -129,24 +166,43 @@
             <div class="q-adj-lista">
                 @foreach ($grupo['archivos'] as $archivo)
                     <div class="q-adj-fila">
-                        <div class="q-adj-thumb">
-                            @if ($archivo->is_image)
+                        @if ($archivo->is_image)
+                            <button
+                                type="button"
+                                class="q-adj-thumb q-adj-thumb-clic"
+                                @click="ver = @js($archivo->url); nombre = @js($archivo->original_name ?? basename($archivo->path))"
+                                :aria-label="@js(__('ui.attachments.preview'))"
+                                title="{{ __('ui.attachments.preview') }}"
+                            >
                                 <img src="{{ $archivo->url }}" alt="{{ $archivo->original_name ?? basename($archivo->path) }}" loading="lazy">
-                            @else
+                            </button>
+                        @else
+                            <div class="q-adj-thumb">
                                 <x-filament::icon icon="heroicon-o-document-text" />
-                            @endif
-                        </div>
+                            </div>
+                        @endif
 
                         <div class="q-adj-datos">
-                            <a
-                                class="q-adj-nombre"
-                                href="{{ $archivo->url }}"
-                                target="_blank"
-                                rel="noopener"
-                                title="{{ $archivo->original_name ?? basename($archivo->path) }}"
-                            >
-                                {{ $archivo->original_name ?? basename($archivo->path) }}
-                            </a>
+                            @if ($archivo->is_image)
+                                <a
+                                    class="q-adj-nombre"
+                                    href="{{ $archivo->url }}"
+                                    @click.prevent="ver = @js($archivo->url); nombre = @js($archivo->original_name ?? basename($archivo->path))"
+                                    title="{{ __('ui.attachments.preview') }}"
+                                >
+                                    {{ $archivo->original_name ?? basename($archivo->path) }}
+                                </a>
+                            @else
+                                <a
+                                    class="q-adj-nombre"
+                                    href="{{ $archivo->url }}"
+                                    target="_blank"
+                                    rel="noopener"
+                                    title="{{ $archivo->original_name ?? basename($archivo->path) }}"
+                                >
+                                    {{ $archivo->original_name ?? basename($archivo->path) }}
+                                </a>
+                            @endif
 
                             <div class="q-adj-meta">
                                 {{ $archivo->formatted_size }} &middot; {{ $archivo->created_at?->format('d/m/Y') }}
@@ -194,5 +250,38 @@
             </span>
         </div>
     @endforelse
+
+    {{-- Vista previa de la imagen sin salir de la ficha. --}}
+    <div
+        class="q-adj-preview"
+        x-show="ver"
+        x-cloak
+        @click.self="ver = ''"
+        role="dialog"
+        aria-modal="true"
+    >
+        <div class="q-adj-preview-caja">
+            <div class="q-adj-preview-cabeza">
+                <span class="q-adj-preview-nombre" x-text="nombre"></span>
+
+                <x-filament::icon-button
+                    icon="heroicon-m-x-mark"
+                    color="gray"
+                    size="sm"
+                    x-on:click="ver = ''"
+                    :tooltip="__('ui.attachments.close')"
+                />
+            </div>
+
+            <div class="q-adj-preview-cuerpo">
+                <img :src="ver" :alt="nombre">
+            </div>
+
+            <div class="q-adj-preview-pie">
+                <a :href="ver" target="_blank" rel="noopener">{{ __('ui.attachments.open_tab') }}</a>
+                <button type="button" @click="ver = ''">{{ __('ui.attachments.close') }}</button>
+            </div>
+        </div>
+    </div>
 
 </div>

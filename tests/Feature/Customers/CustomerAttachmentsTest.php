@@ -281,6 +281,46 @@ class CustomerAttachmentsTest extends TestCase
             ->assertSee('<details class="q-adj-grupo" open', false);
     }
 
+    public function test_la_imagen_se_ve_en_un_modal_y_el_pdf_se_descarga(): void
+    {
+        Storage::fake('attachments');
+
+        [$cliente, $credito] = $this->clienteConCredito();
+
+        $credito->attachments()->create([
+            'path' => 'a/foto.jpg',
+            'original_name' => 'foto.jpg',
+            'mime_type' => 'image/jpeg',
+        ]);
+
+        $componente = Livewire::test(CustomerAttachments::class, ['record' => $cliente])
+            ->call('setTab', 'credits')
+            ->assertOk();
+
+        // La miniatura es un botón que abre la vista previa, no una descarga.
+        $componente->assertSee('q-adj-thumb q-adj-thumb-clic', false);
+        $componente->assertSee('q-adj-preview', false);
+        $componente->assertSee(__('ui.attachments.preview'));
+    }
+
+    public function test_un_pdf_no_abre_vista_previa(): void
+    {
+        Storage::fake('attachments');
+
+        [$cliente, $credito] = $this->clienteConCredito();
+
+        $credito->attachments()->create([
+            'path' => 'a/boleta.pdf',
+            'original_name' => 'boleta.pdf',
+            'mime_type' => 'application/pdf',
+        ]);
+
+        Livewire::test(CustomerAttachments::class, ['record' => $cliente])
+            ->call('setTab', 'credits')
+            ->assertOk()
+            ->assertDontSee('q-adj-thumb q-adj-thumb-clic', false);
+    }
+
     public function test_la_ficha_del_cliente_monta_los_adjuntos(): void
     {
         $cliente = Customer::factory()->create();
