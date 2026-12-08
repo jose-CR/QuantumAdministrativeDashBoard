@@ -80,6 +80,8 @@ class Credit extends Model
 
         'returned_at',           // Cuándo se devolvió el bien
         'return_reason',         // Por qué se devolvió
+        'return_unpaid_amount',       // Cuánto quedó sin pagar al devolverlo
+        'return_unpaid_installments', // Cuántas cuotas quedaron sin pagar
     ];
 
     /**
@@ -99,6 +101,8 @@ class Credit extends Model
     {
         return [
             'returned_at' => 'date',
+            'return_unpaid_amount' => 'decimal:2',
+            'return_unpaid_installments' => 'integer',
             'initial_amount'     => 'decimal:2',
             'down_payment'       => 'decimal:2',
             'financed_amount'    => 'decimal:2',

@@ -582,9 +582,12 @@ return [
         'date' => 'Fecha de la devolución',
         'reason' => 'Motivo',
         'reason_help' => 'Opcional. Por qué se devolvió: falla, arrepentimiento, acuerdo con el cliente…',
+        'unpaid_installments' => 'Cuotas sin pagar',
+        'unpaid_amount' => 'Quedó sin pagar',
+        'will_be_unpaid' => 'Quedarán sin pagar :count cuota(s) por $:amount.',
         'not_active' => 'Solo se puede devolver un crédito activo.',
         'failed' => 'No se pudo registrar la devolución',
         'done_title' => 'Devolución registrada',
-        'done_body' => 'El crédito #:id quedó como «Devuelto» y sus cuotas impagas fueron canceladas.',
+        'done_body' => 'El crédito #:id quedó como «Devuelto»: :count cuota(s) sin pagar por $:amount fueron canceladas.',
     ],
 ];

@@ -104,6 +104,32 @@ class CreditsRelationManager extends RelationManager
                                         ? __('ui.credits.fixed_prefix') : __('ui.credits.calculated_prefix'))
                                         . (float) $record->interest_rate . __('ui.credits.rate_suffix')),
 
+                                // Solo en un crédito devuelto: cuándo, por qué y, sobre
+                                // todo, cuánto quedó sin pagar (las cuotas ya están
+                                // canceladas y sin saldo, el dato vive en el crédito).
+                                TextEntry::make('returned_at')
+                                    ->label(__('ui.return_credit.date'))
+                                    ->date('d/m/Y')
+                                    ->visible(fn (Credit $record): bool => $record->status === 'returned'),
+
+                                TextEntry::make('return_unpaid_installments')
+                                    ->label(__('ui.return_credit.unpaid_installments'))
+                                    ->state(fn (Credit $record): string => (string) (int) $record->return_unpaid_installments)
+                                    ->visible(fn (Credit $record): bool => $record->status === 'returned'),
+
+                                TextEntry::make('return_unpaid_amount')
+                                    ->label(__('ui.return_credit.unpaid_amount'))
+                                    ->money('USD')
+                                    ->weight(FontWeight::Bold)
+                                    ->color('danger')
+                                    ->visible(fn (Credit $record): bool => $record->status === 'returned'),
+
+                                TextEntry::make('return_reason')
+                                    ->label(__('ui.return_credit.reason'))
+                                    ->placeholder('—')
+                                    ->columnSpanFull()
+                                    ->visible(fn (Credit $record): bool => $record->status === 'returned'),
+
                                 TextEntry::make('initial_amount')
                                     ->label(__('resources.credits.credits.initial_amount'))
                                     ->money('USD'),

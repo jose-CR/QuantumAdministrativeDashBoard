@@ -77,6 +77,10 @@ class ReturnCreditTest extends TestCase
             2,
             $credito->installments()->where('status', 'cancelled')->count(),
         );
+
+        // Lo que quedó sin pagar se guarda: 2 cuotas de 100.
+        $this->assertSame(2, (int) $credito->return_unpaid_installments);
+        $this->assertSame('200.00', $credito->return_unpaid_amount);
         $this->assertSame(
             '0.00',
             number_format((float) $credito->installments()->sum('remaining_balance'), 2, '.', ''),

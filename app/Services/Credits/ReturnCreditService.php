@@ -32,17 +32,25 @@ class ReturnCreditService
             throw BusinessRuleException::document(__('ui.return_credit.not_active'));
         }
 
-        $credit->installments()
+        // Lo que quedó sin pagar se guarda ANTES de cancelar: después las cuotas
+        // quedan en cero y el número se perdería.
+        $impagas = $credit->installments()
             ->whereIn('status', Installment::UNPAID_STATUSES)
-            ->update([
-                'status' => 'cancelled',
-                'remaining_balance' => 0,
-            ]);
+            ->get();
+
+        $sinPagar = round((float) $impagas->sum('remaining_balance'), 2);
+
+        $impagas->each(fn (Installment $cuota) => $cuota->update([
+            'status' => 'cancelled',
+            'remaining_balance' => 0,
+        ]));
 
         $credit->update([
             'status' => 'returned',
             'returned_at' => $fecha ? Carbon::parse($fecha) : today(),
             'return_reason' => $motivo !== null ? trim($motivo) : null,
+            'return_unpaid_amount' => $sinPagar,
+            'return_unpaid_installments' => $impagas->count(),
             'pending_balance' => 0,
         ]);
 

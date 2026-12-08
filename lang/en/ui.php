@@ -582,9 +582,12 @@ return [
         'date' => 'Return date',
         'reason' => 'Reason',
         'reason_help' => 'Optional. Why it was returned: defect, change of mind, agreement with the customer…',
+        'unpaid_installments' => 'Unpaid installments',
+        'unpaid_amount' => 'Left unpaid',
+        'will_be_unpaid' => ':count installment(s) totalling $:amount will be left unpaid.',
         'not_active' => 'Only an active credit can be returned.',
         'failed' => 'The return could not be registered',
         'done_title' => 'Return registered',
-        'done_body' => 'Credit #:id is now «Returned» and its unpaid installments were cancelled.',
+        'done_body' => 'Credit #:id is now «Returned»: :count unpaid installment(s) totalling $:amount were cancelled.',
     ],
 ];

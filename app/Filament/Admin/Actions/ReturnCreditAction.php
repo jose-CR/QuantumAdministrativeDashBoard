@@ -42,7 +42,17 @@ class ReturnCreditAction extends Action
                 && $record->status === 'active'
                 && (bool) static::permitido(ActionPermissions::RETURN_CREDIT))
             ->modalHeading(fn (Model $record): string => __('ui.return_credit.heading', ['id' => $record->getKey()]))
-            ->modalDescription(__('ui.return_credit.description'))
+            ->modalDescription(function (Model $record): string {
+                // Lo que quedará sin pagar, con el número a la vista antes de confirmar.
+                $impagas = $record->installments()
+                    ->whereIn('status', \App\Models\Installment::UNPAID_STATUSES)
+                    ->get();
+
+                return __('ui.return_credit.description') . ' ' . __('ui.return_credit.will_be_unpaid', [
+                    'count' => $impagas->count(),
+                    'amount' => number_format((float) $impagas->sum('remaining_balance'), 2),
+                ]);
+            })
             ->modalSubmitActionLabel(__('ui.return_credit.submit'))
             ->fillForm(fn (): array => [
                 'returned_at' => today()->toDateString(),
@@ -71,7 +81,11 @@ class ReturnCreditAction extends Action
 
                 Notification::make()
                     ->title(__('ui.return_credit.done_title'))
-                    ->body(__('ui.return_credit.done_body', ['id' => $record->getKey()]))
+                    ->body(__('ui.return_credit.done_body', [
+                        'id' => $record->getKey(),
+                        'count' => (int) $record->return_unpaid_installments,
+                        'amount' => number_format((float) $record->return_unpaid_amount, 2),
+                    ]))
                     ->success()
                     ->send();
 
