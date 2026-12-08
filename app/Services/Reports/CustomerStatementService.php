@@ -134,7 +134,7 @@ final class CustomerStatementService
 
             $cuentas[] = [
                 'cliente' => $this->customerData($cliente),
-                'vendedor' => $this->salespersonOf($cliente),
+                'vendedor' => $this->salespersonOf($creditosCliente),
                 'resumen' => $this->summary($creditosCliente),
                 'creditos' => $creditosCliente->map(fn (Credit $credito): array => [
                     'credito' => $this->creditData($credito),
@@ -150,7 +150,6 @@ final class CustomerStatementService
 
         return [
             'generado' => now()->format('d/m/Y H:i'),
-            'vendedores' => $this->bySalesperson($cuentas),
             'clientes' => $cuentas,
         ];
     }
@@ -297,60 +296,39 @@ final class CustomerStatementService
     }
 
     /**
-     * El vendedor que atendió al cliente: el de su última entrada de caja.
-     */
-    private function salespersonOf(Customer $cliente): ?string
-    {
-        return $cliente->inflows()
-            ->whereNotNull('salesperson')
-            ->where('salesperson', '!=', '')
-            ->latest('date')
-            ->value('salesperson');
-    }
-
-    /**
-     * Resumen por vendedor: cuántos clientes, cuánto debe y cuánto tiene vencido.
+     * El vendedor del cliente, tomado de SUS CRÉDITOS (`credits.salesperson`).
      *
-     * @param  array<int, array<string, mixed>>  $cuentas
-     * @return array<int, array<string, mixed>>
+     * Nada de caja ni de la plantilla: si el crédito no dice quién lo vendió, queda
+     * sin vendedor y el informe lo agrupa como «Desconocido».
+     *
+     * Si el cliente tiene varios créditos con vendedores distintos, manda el del
+     * crédito con cuotas vencidas y, entre esos, el de mayor saldo pendiente; si
+     * ninguno está vencido, el del crédito más reciente. Así el informe agrupa al
+     * cliente con quien tiene la deuda que se está cobrando.
+     *
+     * @param  Collection<int, Credit>  $creditos
      */
-    private function bySalesperson(array $cuentas): array
+    private function salespersonOf(Collection $creditos): ?string
     {
-        $filas = [];
+        $conVendedor = $creditos->filter(fn (Credit $credito): bool => filled($credito->salesperson));
 
-        foreach ($cuentas as $cuenta) {
-            $llave = $cuenta['vendedor'] ?: __('ui.statement.no_salesperson');
-
-            $filas[$llave] ??= [
-                'vendedor' => $llave,
-                'clientes' => 0,
-                'creditos' => 0,
-                'total' => 0.0,
-                'pagado' => 0.0,
-                'saldo' => 0.0,
-                'vencidas' => 0,
-                'saldo_vencido' => 0.0,
-            ];
-
-            $filas[$llave]['clientes']++;
-            $filas[$llave]['creditos'] += $cuenta['resumen']['creditos'];
-            $filas[$llave]['total'] += $cuenta['resumen']['total'];
-            $filas[$llave]['pagado'] += $cuenta['resumen']['pagado'];
-            $filas[$llave]['saldo'] += $cuenta['resumen']['saldo'];
-            $filas[$llave]['vencidas'] += $cuenta['resumen']['vencidas'];
-            $filas[$llave]['saldo_vencido'] += $cuenta['resumen']['saldo_vencido'];
+        if ($conVendedor->isEmpty()) {
+            return null;
         }
 
-        foreach ($filas as &$fila) {
-            foreach (['total', 'pagado', 'saldo', 'saldo_vencido'] as $campo) {
-                $fila[$campo] = round($fila[$campo], 2);
-            }
+        if ($conVendedor->count() === 1) {
+            return $conVendedor->first()->salesperson;
         }
 
-        $filas = array_values($filas);
+        $elegido = $conVendedor
+            ->sortByDesc(fn (Credit $credito): array => [
+                (int) ($this->summary(collect([$credito]))['vencidas'] > 0),
+                (float) $credito->pending_balance,
+                (int) $credito->getKey(),
+            ])
+            ->first();
 
-        usort($filas, fn (array $a, array $b): int => $b['saldo_vencido'] <=> $a['saldo_vencido']);
-
-        return $filas;
+        return $elegido->salesperson;
     }
+
 }

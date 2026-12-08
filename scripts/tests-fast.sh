@@ -28,7 +28,7 @@ fi
 # archivo que se borró del repo seguiría vivo en la copia (una clase vieja puede
 # hacer fallar una prueba por un motivo que ya no existe en el código).
 docker exec "$CONTENEDOR" sh -c "cd $DESTINO && rm -rf app bootstrap/app.php config database tests lang routes resources"
-docker exec "$CONTENEDOR" sh -c "cd /var/www/html && tar -cf - app bootstrap/app.php config database tests lang routes resources phpunit.xml composer.json 2>/dev/null | tar -xf - -C $DESTINO"
+docker exec "$CONTENEDOR" sh -c "cd /var/www/html && tar -cf - app bootstrap/app.php config database tests lang routes resources python phpunit.xml composer.json 2>/dev/null | tar -xf - -C $DESTINO"
 docker exec "$CONTENEDOR" sh -c "chown -R www-data:www-data $DESTINO/storage $DESTINO/bootstrap/cache"
 
 # 3. Corre los tests ahí dentro.

@@ -126,7 +126,7 @@ class CustomerStatementTest extends TestCase
         $this->assertSame(0, (int) $resumen['cuotas_pagadas']);
     }
 
-    public function test_genera_el_excel_con_hoja_por_cliente_vendedores_y_resumen(): void
+    public function test_genera_el_excel_con_hoja_por_cliente_y_resumen(): void
     {
         [$uno] = $this->clienteConCredito('Ana Uno');
         [$dos] = $this->clienteConCredito('Beto Dos');
@@ -145,19 +145,23 @@ class CustomerStatementTest extends TestCase
         $hojas = $this->hojas($ruta);
 
         $this->assertContains('Resumen', $hojas);
-        $this->assertContains('Vendedores', $hojas);
-        $this->assertCount(4, $hojas); // Resumen + Vendedores + 2 clientes
+        // La hoja «Vendedores» ya no existe: el vendedor solo agrupa el resumen.
+        $this->assertNotContains('Vendedores', $hojas);
+        $this->assertCount(3, $hojas); // Resumen + 2 clientes
 
         @unlink($ruta);
     }
 
-    public function test_el_vendedor_sale_de_la_ultima_entrada_de_caja(): void
+    public function test_el_vendedor_sale_del_credito_y_no_de_la_caja(): void
     {
-        [$cliente] = $this->clienteConCredito('Cliente Con Vendedor');
+        [$cliente, $credito] = $this->clienteConCredito('Cliente Con Vendedor');
 
+        $credito->update(['salesperson' => 'Vendedor del Crédito']);
+
+        // La caja dice otra cosa: ese dato ya no manda.
         Inflow::factory()->create([
             'customer_id' => $cliente->id,
-            'salesperson' => 'Vendedor Real',
+            'salesperson' => 'Vendedor de Caja',
             'invoice_number' => 'INV-EST-' . uniqid(),
             'date' => '2026-10-01',
             'payment_status' => 'pending',
@@ -166,8 +170,50 @@ class CustomerStatementTest extends TestCase
         $datos = app(CustomerStatementService::class)
             ->payload($this->creditosDe($cliente));
 
-        $this->assertSame('Vendedor Real', $datos['clientes'][0]['vendedor']);
-        $this->assertSame('Vendedor Real', $datos['vendedores'][0]['vendedor']);
+        $this->assertSame('Vendedor del Crédito', $datos['clientes'][0]['vendedor']);
+    }
+
+    public function test_un_credito_sin_vendedor_queda_sin_vendedor(): void
+    {
+        [$cliente] = $this->clienteConCredito('Cliente Sin Vendedor');
+
+        $datos = app(CustomerStatementService::class)
+            ->payload($this->creditosDe($cliente));
+
+        $this->assertNull($datos['clientes'][0]['vendedor']);
+    }
+
+    public function test_con_dos_vendedores_manda_el_del_credito_vencido(): void
+    {
+        [$cliente, $viejo] = $this->clienteConCredito('Cliente Dos Créditos', 600, 2, '2026-01-10');
+        $viejo->update(['salesperson' => 'Vendedor Vencido']);
+
+        // Segundo crédito del mismo cliente: cuotas futuras, otro vendedor.
+        $nuevo = Credit::factory()->create([
+            'customer_id' => $cliente->id,
+            'status' => 'active',
+            'installments' => 2,
+            'installment_amount' => 300,
+            'total_amount' => 600,
+            'pending_balance' => 600,
+            'salesperson' => 'Vendedor Al Día',
+        ]);
+
+        for ($numero = 1; $numero <= 2; $numero++) {
+            $nuevo->installments()->create([
+                'number' => $numero,
+                'amount' => 300,
+                'remaining_balance' => 300,
+                'due_date' => date('Y-m-d', strtotime('+5 years +' . $numero . ' month')),
+                'status' => 'pending',
+            ]);
+        }
+
+        $datos = app(CustomerStatementService::class)
+            ->payload($this->creditosDe($cliente));
+
+        // El informe cobra deudas: agrupa al cliente con quien tiene lo vencido.
+        $this->assertSame('Vendedor Vencido', $datos['clientes'][0]['vendedor']);
     }
 
     public function test_sin_creditos_no_se_puede_generar(): void

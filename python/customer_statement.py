@@ -7,7 +7,6 @@ El JSON lo arma App\\Services\\Reports\\CustomerStatementService con los datos d
 base; acá solo se dibuja. El libro trae:
 
   Resumen    — índice de clientes (con enlace a su hoja) y totales
-  Vendedores — cuántos clientes y cuánto debe cada vendedor
   01 Nombre  — una hoja por cliente con todos sus créditos, cuotas y pagos
 """
 
@@ -25,6 +24,8 @@ GRIS = "F2F2F2"
 ROJO = "FCE4E4"
 VERDE = "E2EFDA"
 AMBAR = "FFF2CC"
+DESCONOCIDO = "Desconocido"
+
 BORDE = Side(style="thin", color="BFBFBF")
 
 DINERO = '"$"#,##0.00'
@@ -141,13 +142,13 @@ def hoja_resumen(libro, datos):
     hoja.sheet_properties.tabColor = "C00000"
 
     for columna, ancho in {
-        "A": 5, "B": 30, "C": 20, "D": 14, "E": 10, "F": 14, "G": 14, "H": 14, "I": 9, "J": 9, "K": 12,
+        "A": 5, "B": 30, "C": 20, "D": 14, "E": 10, "F": 14, "G": 14, "H": 14, "I": 9, "J": 9,
     }.items():
         hoja.column_dimensions[columna].width = ancho
 
     total_vencido = sum(c["resumen"]["saldo_vencido"] for c in datos["clientes"])
 
-    banda(hoja, 1, "QUANTUM · Estados de cuenta por cliente", 11)
+    banda(hoja, 1, "QUANTUM · Estados de cuenta por cliente", 10)
     hoja.cell(row=2, column=1, value=(
         f"Generado el {datos['generado']} · {len(datos['clientes'])} cliente(s) · "
         f"saldo vencido ${total_vencido:,.2f}"
@@ -156,20 +157,20 @@ def hoja_resumen(libro, datos):
     fila = 4
     fila = cabecera_tabla(hoja, fila, [
         "#", "Cliente", "Documento", "Teléfono", "Créditos", "Total", "Pagado",
-        "Saldo", "Cuotas", "Vencidas", "Vendedor",
+        "Saldo", "Cuotas", "Vencidas",
     ])
 
     # Se conserva el índice original de cada cuenta: es el número de su hoja.
     grupos = {}
     for indice, cuenta in enumerate(datos["clientes"], start=1):
-        clave = cuenta.get("vendedor") or "Sin vendedor"
+        clave = cuenta.get("vendedor") or DESCONOCIDO
         grupos.setdefault(clave, []).append((indice, cuenta))
 
-    # Vendedor con más vencido primero; «Sin vendedor» siempre al final.
+    # Vendedor con más vencido primero; «Desconocido» siempre al final.
     orden = sorted(
         grupos.items(),
         key=lambda par: (
-            par[0] == "Sin vendedor",
+            par[0] == DESCONOCIDO,
             -sum(c["resumen"]["saldo_vencido"] for _, c in par[1]),
         ),
     )
@@ -179,7 +180,7 @@ def hoja_resumen(libro, datos):
 
     def escribir_monto(fila_actual, etiqueta, valores, color_fondo, color_texto="000000"):
         hoja.cell(row=fila_actual, column=2, value=etiqueta).font = Font(bold=True, color=color_texto)
-        for columna in (1, 3, 4, 5, 9, 10, 11):
+        for columna in (1, 3, 4, 5, 9, 10):
             celda = hoja.cell(row=fila_actual, column=columna)
             celda.fill = PatternFill("solid", fgColor=color_fondo)
         for columna, clave in ((6, "total"), (7, "pagado"), (8, "saldo")):
@@ -198,7 +199,7 @@ def hoja_resumen(libro, datos):
         fila = banda(
             hoja, fila,
             f"VENDEDOR · {vendedor}   —   {len(filas)} cliente(s) · vencido ${vencido_grupo:,.2f}",
-            11, color="4472C4", alto=18,
+            10, color="4472C4", alto=18,
         )
 
         subtotal = {clave: 0 for clave in claves}
@@ -210,7 +211,7 @@ def hoja_resumen(libro, datos):
             valores = [
                 indice, cliente["nombre"], cliente["documento"], cliente["telefono"],
                 resumen["creditos"], resumen["total"], resumen["pagado"], resumen["saldo"],
-                resumen["cuotas"], resumen["vencidas"], vendedor,
+                resumen["cuotas"], resumen["vencidas"],
             ]
 
             for columna, valor in enumerate(valores, start=1):
@@ -244,60 +245,6 @@ def hoja_resumen(libro, datos):
     return hoja
 
 
-def hoja_vendedores(libro, datos):
-    hoja = libro.create_sheet("Vendedores", 1)
-    hoja.sheet_properties.tabColor = "7030A0"
-
-    for columna, ancho in {"A": 28, "B": 11, "C": 11, "D": 15, "E": 15, "F": 15, "G": 11, "H": 15}.items():
-        hoja.column_dimensions[columna].width = ancho
-
-    fila = banda(hoja, 1, "QUANTUM · Resumen por vendedor", 8, color="7030A0")
-    hoja.cell(row=2, column=1, value=f"Generado el {datos['generado']}").font = Font(
-        size=9, italic=True, color="7F7F7F"
-    )
-
-    fila = 4
-    fila = cabecera_tabla(hoja, fila, [
-        "Vendedor", "Clientes", "Créditos", "Total", "Pagado", "Saldo", "Vencidas", "Saldo vencido",
-    ])
-
-    totales = {"clientes": 0, "creditos": 0, "total": 0.0, "pagado": 0.0, "saldo": 0.0,
-               "vencidas": 0, "saldo_vencido": 0.0}
-
-    for posicion, vendedor in enumerate(datos.get("vendedores", []), start=1):
-        valores = [
-            vendedor["vendedor"], vendedor["clientes"], vendedor["creditos"], vendedor["total"],
-            vendedor["pagado"], vendedor["saldo"], vendedor["vencidas"], vendedor["saldo_vencido"],
-        ]
-        for columna, valor in enumerate(valores, start=1):
-            celda = hoja.cell(row=fila, column=columna, value=valor)
-            celda.border = Border(bottom=BORDE)
-            if columna in (4, 5, 6, 8):
-                celda.number_format = DINERO
-            if columna in (2, 3, 7):
-                celda.alignment = Alignment(horizontal="center")
-            if posicion % 2 == 0:
-                celda.fill = PatternFill("solid", fgColor=GRIS)
-
-        for clave in totales:
-            totales[clave] += vendedor[clave]
-
-        fila += 1
-
-    hoja.cell(row=fila, column=1, value="TOTAL").font = Font(bold=True)
-    for columna, clave in ((2, "clientes"), (3, "creditos"), (4, "total"), (5, "pagado"),
-                           (6, "saldo"), (7, "vencidas"), (8, "saldo_vencido")):
-        valor = totales[clave] if clave in ("clientes", "creditos", "vencidas") else round(totales[clave], 2)
-        celda = hoja.cell(row=fila, column=columna, value=valor)
-        celda.font = Font(bold=True)
-        if columna >= 4:
-            celda.number_format = DINERO
-
-    hoja.freeze_panes = "A5"
-
-    return hoja
-
-
 def hoja_cliente(libro, indice, cuenta):
     cliente = cuenta["cliente"]
     resumen = cuenta["resumen"]
@@ -323,7 +270,7 @@ def hoja_cliente(libro, indice, cuenta):
     fila = par(hoja, fila, "Teléfono", telefono, "Correo", cliente["correo"])
     fila = par(hoja, fila, "Dirección", cliente["direccion"], "Ubicación", lugar(cliente))
     fila = par(hoja, fila, "Etiquetas", ", ".join(cliente["etiquetas"]) or "Sin etiqueta",
-               "Vendedor", cuenta.get("vendedor") or "Sin vendedor")
+               "Vendedor", cuenta.get("vendedor") or DESCONOCIDO)
     fila += 1
 
     # ---- Resumen de la persona (todos sus créditos)
@@ -466,9 +413,8 @@ def main():
     libro.remove(libro.active)
     libro.generado = datos.get("generado", "")
 
-    # Resumen y Vendedores primero: son el índice, van al principio del libro.
+    # El resumen va primero: es el índice del libro.
     hoja_resumen(libro, datos)
-    hoja_vendedores(libro, datos)
 
     for indice, cuenta in enumerate(datos["clientes"], start=1):
         hoja_cliente(libro, indice, cuenta)
