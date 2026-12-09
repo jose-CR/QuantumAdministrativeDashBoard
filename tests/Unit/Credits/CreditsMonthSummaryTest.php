@@ -185,7 +185,7 @@ class CreditsMonthSummaryTest extends TestCase
 
         $credito->paymentHistories()->create([
             'amount' => 300,
-            'payment_method' => 'transfer',
+            'payment_method' => 'cash',
             'payment_date' => '2026-11-23',
             'previous_balance' => 300,
             'new_balance' => 0,
