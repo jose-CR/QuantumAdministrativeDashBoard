@@ -62,23 +62,46 @@ final class CreditsMonthSummary
         [$desde, $hasta] = $this->range($from, $to);
 
         /*
-         * Se cobra lo que se pagó DE CUOTAS: `payment_histories`.
+         * La cobranza es el dinero que ENTRÓ POR CAJA, pero solo el que es cobro
+         * del crédito.
          *
-         * Antes sumaba `inflows.amount_paid` de cualquier cliente con crédito, así que
-         * una venta de contado del mismo cliente entraba como si fuera cobranza del
-         * crédito. Un cliente con una entrada de 540 (venta) y otra de 80 (cuota)
-         * aparecía con 620 cuando lo cobrado de cuota eran 80.
+         * Un ingreso cuenta cuando:
+         *  - está marcado como cobro de crédito (`charge_type` = credito/abono), o
+         *  - el crédito del cliente registró un pago ese mismo día (el ingreso de
+         *    caja es cómo se cobró esa cuota).
          *
-         * El vendedor se lee del crédito (`credits.salesperson`), que es donde ahora
-         * vive quién vendió; `payment_histories` no guarda vendedor.
+         * Así el monto es el de caja y no el aplicado al crédito: si en caja
+         * entraron 110 y al crédito se aplicaron 90, el informe muestra 110.
+         * Y una venta o un arrendamiento del mismo cliente no se cuela: no tiene
+         * tipo de cobro de crédito ni pago del crédito ese día.
          */
-        $montos = DB::table('payment_histories as p')
-            ->join('credits as c', 'c.id', '=', 'p.credit_id')
-            ->whereBetween('p.payment_date', [$desde, $hasta])
-            ->when(filled($salesperson), fn ($query) => $query->where('c.salesperson', $salesperson))
-            ->groupBy('c.customer_id')
-            ->select('c.customer_id', DB::raw('sum(p.amount) as total'))
-            ->pluck('total', 'c.customer_id')
+        $montos = DB::table('inflows as f')
+            ->whereBetween('f.date', [$desde, $hasta])
+            ->whereNotNull('f.customer_id')
+            ->where('f.amount_paid', '>', 0)
+            ->where(function ($query): void {
+                $query
+                    ->whereIn('f.charge_type', ['credito', 'abono'])
+                    ->orWhereExists(function ($sub): void {
+                        $sub
+                            ->select(DB::raw(1))
+                            ->from('payment_histories as p')
+                            ->join('credits as c', 'c.id', '=', 'p.credit_id')
+                            ->whereColumn('c.customer_id', 'f.customer_id')
+                            ->whereColumn('p.payment_date', 'f.date');
+                    });
+            })
+            // El vendedor sale del crédito, que es donde vive quién vendió.
+            ->when(filled($salesperson), fn ($query) => $query->whereExists(function ($sub) use ($salesperson): void {
+                $sub
+                    ->select(DB::raw(1))
+                    ->from('credits as c')
+                    ->whereColumn('c.customer_id', 'f.customer_id')
+                    ->where('c.salesperson', $salesperson);
+            }))
+            ->groupBy('f.customer_id')
+            ->select('f.customer_id', DB::raw('sum(f.amount_paid) as total'))
+            ->pluck('total', 'f.customer_id')
             ->map(fn ($total): float => (float) $total)
             ->all();
 

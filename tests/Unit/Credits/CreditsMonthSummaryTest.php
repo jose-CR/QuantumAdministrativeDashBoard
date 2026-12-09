@@ -58,18 +58,38 @@ class CreditsMonthSummaryTest extends TestCase
     }
 
     /**
-     * Pago de cuota: es lo que cuenta la cobranza del informe.
+     * Cobro de una cuota: el pago en el crédito y el ingreso de caja del mismo día.
+     *
+     * Es lo que ve el informe: caja por `monto`, crédito por `$aplicado` (por
+     * defecto lo mismo). Sirve para el caso en que en caja entró más de lo que se
+     * aplicó al crédito.
      */
-    private function cobro(Customer $cliente, float $monto, string $fecha, ?Credit $credito = null): void
-    {
+    private function cobro(
+        Customer $cliente,
+        float $monto,
+        string $fecha,
+        ?Credit $credito = null,
+        ?float $aplicado = null,
+        ?string $tipoCobro = null,
+    ): void {
         $credito ??= $cliente->credits()->firstOrFail();
+        $aplicado ??= $monto;
 
         $credito->paymentHistories()->create([
-            'amount' => $monto,
+            'amount' => $aplicado,
             'payment_method' => 'cash',
             'payment_date' => $fecha,
             'previous_balance' => 1000,
-            'new_balance' => 1000 - $monto,
+            'new_balance' => 1000 - $aplicado,
+        ]);
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => $monto,
+            'amount_paid' => $monto,
+            'date' => $fecha,
+            'charge_type' => $tipoCobro,
+            'invoice_number' => 'INV-' . uniqid(),
         ]);
     }
 
@@ -142,6 +162,61 @@ class CreditsMonthSummaryTest extends TestCase
 
         $this->assertSame(80.0, $fila['amount']);
         $this->assertSame([['name' => 'Cliente Dos Entradas', 'amount' => 80.0]], $fila['customers']);
+    }
+
+    public function test_si_en_caja_entro_mas_de_lo_aplicado_el_informe_muestra_la_caja(): void
+    {
+        // Caso reportado: entraron 110 por la cancelación y al crédito se aplicaron 90.
+        $cliente = $this->clienteConCuota('Cliente Caja 110', 90, '2026-10-20', ['Créditos Cancelados']);
+
+        $this->cobro($cliente, 110, '2026-10-12', aplicado: 90);
+
+        $fila = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
+            ->firstWhere('tag', 'Créditos Cancelados');
+
+        $this->assertSame(110.0, $fila['amount']);
+    }
+
+    public function test_un_ingreso_que_no_es_cobro_del_credito_no_entra(): void
+    {
+        // Ingreso de otro día, sin tipo de cobro de crédito: no es cobranza.
+        $cliente = $this->clienteConCuota('Cliente Arrendamiento', 90, '2026-10-20', ['Créditos Cancelados']);
+
+        $this->cobro($cliente, 90, '2026-10-12');
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 540,
+            'amount_paid' => 540,
+            'date' => '2026-10-25',
+            'invoice_number' => 'INV-ARRENDAMIENTO',
+        ]);
+
+        $fila = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
+            ->firstWhere('tag', 'Créditos Cancelados');
+
+        $this->assertSame(90.0, $fila['amount']);
+    }
+
+    public function test_un_ingreso_marcado_como_credito_cuenta_aunque_el_pago_sea_otro_dia(): void
+    {
+        $cliente = $this->clienteConCuota('Cliente Marcado', 80, '2026-10-20', ['Crédito de ventas']);
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 80,
+            'amount_paid' => 80,
+            'date' => '2026-10-03',
+            'charge_type' => 'credito',
+            'invoice_number' => 'INV-MARCADO',
+        ]);
+
+        $this->cobro($cliente, 80, '2026-10-20');
+
+        $fila = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
+            ->firstWhere('tag', 'Crédito de ventas');
+
+        $this->assertSame(160.0, $fila['amount']);
     }
 
     public function test_el_total_no_cuenta_dos_veces_al_cliente_con_dos_etiquetas(): void
