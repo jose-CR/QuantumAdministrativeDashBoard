@@ -61,15 +61,16 @@ final class CreditsMonthSummary
             ->get()
             ->groupBy('credit_id');
 
-        // Caja del cliente en esas fechas: es el monto que de verdad entró.
+        // Caja del cliente en el rango: es el monto que de verdad entró.
         $caja = DB::table('inflows')
             ->whereNotNull('customer_id')
             ->where('amount_paid', '>', 0)
             ->whereBetween('date', [$desde, $hasta])
             ->selectRaw('customer_id, date, sum(amount_paid) as total')
             ->groupBy('customer_id', 'date')
+            ->orderBy('date')
             ->get()
-            ->keyBy(fn ($fila): string => $fila->customer_id . '|' . $fila->date);
+            ->groupBy('customer_id');
 
         // Cuotas pagadas del crédito en el rango.
         $cuotasPagadas = DB::table('installments')
@@ -88,14 +89,46 @@ final class CreditsMonthSummary
 
         return $creditos
             ->map(function ($credito) use ($pagos, $caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta): array {
-                $dias = $pagos[$credito->id] ?? collect();
+                $dias = ($pagos[$credito->id] ?? collect())->sortBy('payment_date')->values();
+                $entradas = $caja[$credito->customer_id] ?? collect();
 
-                // Por cada día con pago: lo que entró por caja; si no hubo, lo aplicado.
-                $monto = $dias->sum(function ($dia) use ($credito, $caja): float {
-                    $deCaja = $caja[$credito->customer_id . '|' . $dia->payment_date] ?? null;
+                // Cada pago se empareja con el ingreso más cercano del cliente (hasta 7
+                // días: la caja puede cargarse unos días después del pago). Si el pago
+                // cubre varias cuotas, la entrada se toma una sola vez.
+                $tomadas = [];
+                $monto = 0.0;
 
-                    return (float) ($deCaja->total ?? $dia->monto);
-                });
+                foreach ($dias as $dia) {
+                    $mejor = null;
+                    $mejorDistancia = 8;
+
+                    foreach ($entradas as $indice => $entrada) {
+                        if (isset($tomadas[$indice])) {
+                            continue;
+                        }
+
+                        $distancia = abs(
+                            strtotime((string) $entrada->date) - strtotime((string) $dia->payment_date)
+                        ) / 86400;
+
+                        if ($distancia < $mejorDistancia) {
+                            $mejor = $indice;
+                            $mejorDistancia = $distancia;
+                        }
+                    }
+
+                    if ($mejor !== null) {
+                        $tomadas[$mejor] = true;
+                        $monto += (float) $entradas[$mejor]->total;
+
+                        continue;
+                    }
+
+                    // Sin ingreso cerca: se usa lo aplicado al crédito.
+                    $monto += (float) $dia->monto;
+                }
+
+                $monto = (float) $monto;
 
                 $propias = collect($etiquetasCliente[(int) $credito->customer_id] ?? [])
                     ->map(fn (int $id): ?string => $nombresEtiqueta[$id] ?? null)

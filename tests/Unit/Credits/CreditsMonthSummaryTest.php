@@ -140,6 +140,36 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(1, $fila['payments']);
     }
 
+    public function test_la_caja_puede_estar_unos_dias_despues_del_pago(): void
+    {
+        // El caso de Gabriela: pago de 800 el 03/11 y en caja 750 el 05/11.
+        $cliente = $this->clienteConCuota('Cliente Pago Tardío', 98, '2026-10-10', ['Crédito de ventas']);
+
+        $credito = $cliente->credits()->first();
+
+        $credito->paymentHistories()->create([
+            'amount' => 800,
+            'payment_method' => 'cash',
+            'payment_date' => '2026-11-03',
+            'previous_balance' => 800,
+            'new_balance' => 0,
+        ]);
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 750,
+            'amount_paid' => 750,
+            'date' => '2026-11-05',
+            'invoice_number' => 'INV-TARDIO',
+        ]);
+
+        $fila = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-11-01', '2026-11-30'))
+            ->firstWhere('customer', 'Cliente Pago Tardío');
+
+        // Manda la caja (750), no lo que dice el pago (800).
+        $this->assertSame(750.0, $fila['amount']);
+    }
+
     public function test_todos_los_creditos_sellados_aparecen_aunque_no_cobren(): void
     {
         $conCobro = $this->clienteConCuota('Cliente Que Paga', 80, '2026-10-10', ['Crédito de ventas']);
