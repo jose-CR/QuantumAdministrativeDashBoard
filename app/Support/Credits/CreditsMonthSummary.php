@@ -87,7 +87,7 @@ final class CreditsMonthSummary
             fn (Tag $tag): array => [(int) $tag->id => $this->tagLabel($tag->name)]
         )->all();
 
-        $filas = $creditos
+        return $creditos
             ->map(function ($credito) use ($pagos, $caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta): array {
                 $dias = ($pagos[$credito->id] ?? collect())->sortBy('payment_date')->values();
                 $entradas = $caja[$credito->customer_id] ?? collect();
@@ -154,37 +154,6 @@ final class CreditsMonthSummary
             })
             // Sin cobros en el rango no hay fila: el informe es de lo que entró.
             ->filter(fn (array $fila): bool => $fila['amount'] > 0)
-            ->values();
-
-        // Las primas entran como filas propias y se agrupan todas bajo «Prima», tengan
-        // o no crédito: es plata que entró y el taller la cuenta como cobro.
-        $primas = DB::table('inflows as f')
-            ->leftJoin('customers as cu', 'cu.id', '=', 'f.customer_id')
-            ->whereBetween('f.date', [$desde, $hasta])
-            ->where('f.amount_paid', '>', 0)
-            ->whereRaw("lower(coalesce(f.description, '')) like 'prima%'")
-            ->get(['f.id', 'f.date', 'f.customer_id', 'f.amount_paid', 'f.salesperson', 'cu.full_name as customer'])
-            ->map(function ($prima) use ($creditos): array {
-                // Si el cliente tiene crédito, se enseña su huella; si no, queda vacía.
-                $credito = $creditos->firstWhere('customer_id', $prima->customer_id);
-
-                return [
-                    'credit_id' => (int) ($credito->id ?? 0),
-                    'huella' => (string) ($credito->huella ?? ''),
-                    'customer' => (string) ($prima->customer ?? __('ui.widgets.no_customer')),
-                    'vendedor' => filled($prima->salesperson) ? (string) $prima->salesperson : __('ui.widgets.no_seller'),
-                    'periodicity' => '',
-                    'payments' => 1,
-                    'installments' => 0,
-                    'amount' => round((float) $prima->amount_paid, 2),
-                    'tags' => [__('ui.widgets.prima')],
-                    // No son cuotas: la columna dice «Prima».
-                    'cantidad' => __('ui.widgets.prima'),
-                ];
-            });
-
-        return $filas
-            ->concat($primas)
             ->sortByDesc('amount')
             ->values()
             ->all();

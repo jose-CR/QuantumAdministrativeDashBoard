@@ -32,8 +32,7 @@ final class AgrupaCreditosPorEtiqueta
                 $grupos[$etiqueta]['total'] += (float) $fila['amount'];
                 $grupos[$etiqueta]['creditos']++;
                 $grupos[$etiqueta]['filas'][] = $fila + [
-                    // Las primas ya traen su propia etiqueta en la columna.
-                    'cantidad' => $fila['cantidad'] ?? $cantidad((int) $fila[$campoCantidad]),
+                    'cantidad' => $cantidad((int) $fila[$campoCantidad]),
                 ];
             }
         }

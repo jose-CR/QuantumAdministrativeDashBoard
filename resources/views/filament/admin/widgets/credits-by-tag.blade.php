@@ -89,7 +89,7 @@
 
             @foreach ($grupo['filas'] as $fila)
                 <div class="q-venc-fila">
-                    <span class="q-venc-huella" title="{{ $fila['huella'] ?: $fila['customer'] }}">{{ $fila['huella'] ? substr($fila['huella'], 0, 8) : '—' }}</span>
+                    <span class="q-venc-huella" title="{{ $fila['huella'] }}">{{ substr($fila['huella'], 0, 8) }}</span>
 
                     <span class="q-venc-cliente" title="{{ $fila['customer'] }}">{{ $fila['customer'] }}</span>
 

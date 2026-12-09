@@ -318,8 +318,6 @@ return [
         'credit_count' => ':count credit|:count credits',
         'installment_count' => ':count installment|:count installments',
         'due_empty' => 'No sealed credits have installments due in the range. If credits are missing, create their fingerprint from the credits table.',
-        'prima' => 'Down payment',
-        'no_customer' => 'No customer',
         'no_seller' => 'No salesperson',
         'total' => 'Total',
         'credits_collected_by_tag' => 'Collected in the range, by tag',
