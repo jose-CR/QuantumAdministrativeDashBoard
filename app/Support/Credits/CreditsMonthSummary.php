@@ -27,8 +27,8 @@ final class CreditsMonthSummary
     /**
      * Cobrado en el rango: todos los créditos sellados, con lo que se cobró de cada uno.
      *
-     * Aparecen TODOS los créditos con huella (aunque no hayan cobrado nada en el
-     * rango), para que no falte ninguno en el informe.
+     * Aparecen los créditos con huella que tuvieron cobros en el rango: los que no
+     * cobraron nada no generan fila.
      *
      * El monto sale de los días en que el crédito registró un pago: de ese día se
      * toma lo que entró por caja (si en caja entraron 110 y al crédito se aplicaron
@@ -152,6 +152,8 @@ final class CreditsMonthSummary
                     'tags' => $propias !== [] ? $propias : [__('ui.widgets.no_tag')],
                 ];
             })
+            // Sin cobros en el rango no hay fila: el informe es de lo que entró.
+            ->filter(fn (array $fila): bool => $fila['payments'] > 0)
             ->sortByDesc('amount')
             ->values()
             ->all();

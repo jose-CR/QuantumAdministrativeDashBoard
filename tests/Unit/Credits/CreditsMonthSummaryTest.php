@@ -170,18 +170,17 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(750.0, $fila['amount']);
     }
 
-    public function test_todos_los_creditos_sellados_aparecen_aunque_no_cobren(): void
+    public function test_un_credito_sin_cobros_en_el_rango_no_genera_fila(): void
     {
         $conCobro = $this->clienteConCuota('Cliente Que Paga', 80, '2026-10-10', ['Crédito de ventas']);
-        $sinCobro = $this->clienteConCuota('Cliente Que No Paga', 80, '2026-10-10', ['Crédito de ventas']);
+        $this->clienteConCuota('Cliente Que No Paga', 80, '2026-10-10', ['Crédito de ventas']);
 
         $this->cobro($conCobro, 80, '2026-10-05');
 
         $filas = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31'))->keyBy('customer');
 
         $this->assertSame(80.0, $filas['Cliente Que Paga']['amount']);
-        $this->assertArrayHasKey('Cliente Que No Paga', $filas->all());
-        $this->assertSame(0.0, $filas['Cliente Que No Paga']['amount']);
+        $this->assertArrayNotHasKey('Cliente Que No Paga', $filas->all());
     }
 
     public function test_la_cuota_manda_sobre_otros_ingresos_del_cliente(): void
