@@ -219,6 +219,43 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(160.0, $fila['amount']);
     }
 
+    public function test_la_cobranza_por_credito_usa_la_caja_y_cuenta_las_cuotas(): void
+    {
+        // Caso real: en caja entraron 110 y al crédito se aplicaron 90 (una cuota).
+        $cliente = $this->clienteConCuota('Cliente Caja 110', 90, '2026-10-20', ['Créditos Cancelados']);
+        $credito = $cliente->credits()->first();
+
+        // La cuota queda pagada ese día (es lo que se cuenta).
+        $credito->installments()->update([
+            'status' => 'paid',
+            'paid_at' => '2026-10-12',
+            'remaining_balance' => 0,
+        ]);
+
+        $credito->paymentHistories()->create([
+            'amount' => 90,
+            'payment_method' => 'cash',
+            'payment_date' => '2026-10-12',
+            'previous_balance' => 90,
+            'new_balance' => 0,
+        ]);
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 110,
+            'amount_paid' => 110,
+            'date' => '2026-10-12',
+            'invoice_number' => 'INV-CAJA-110',
+        ]);
+
+        $fila = app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31')[0];
+
+        // El monto es el de caja; la cantidad es la de cuotas pagadas.
+        $this->assertSame(110.0, $fila['amount']);
+        $this->assertSame(1, $fila['installments']);
+        $this->assertSame([$cliente->full_name], array_column([['n' => $fila['customer']]], 'n'));
+    }
+
     public function test_el_total_no_cuenta_dos_veces_al_cliente_con_dos_etiquetas(): void
     {
         $cliente = $this->clienteConCuota('Cliente Con Dos', 300, '2026-10-10', [

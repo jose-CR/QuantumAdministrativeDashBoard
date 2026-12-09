@@ -35,15 +35,16 @@ class CreditsCollectedWidget extends Widget
         );
 
         return view($this->view, [
-            'titulo' => __('ui.widgets.collected_by_tag'),
+            'titulo' => __('ui.widgets.credits_collected_by_tag'),
             'vacio' => __('ui.widgets.collected_empty'),
             'tono' => 'cobrado',
             'rango' => $this->range(),
             'total' => round(collect($filas)->sum('amount'), 2),
             'grupos' => AgrupaCreditosPorEtiqueta::armar(
                 $filas,
-                fn (int $pagos): string => trans_choice('ui.widgets.payment_count', $pagos),
-                'payments',
+                // Cuántas cuotas se pagaron, no cuántos movimientos hubo.
+                fn (int $cuotas): string => trans_choice('ui.widgets.installment_count', $cuotas),
+                'installments',
             ),
         ]);
     }

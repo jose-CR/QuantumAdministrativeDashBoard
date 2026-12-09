@@ -61,6 +61,18 @@ final class CreditsMonthSummary
             ->get()
             ->keyBy(fn ($fila): string => $fila->customer_id . '|' . $fila->date);
 
+        // Cuántas cuotas del crédito se pagaron en el rango (una cuota, no un movimiento).
+        $cuotasPagadas = DB::table('installments as i')
+            ->join('credits as c', 'c.id', '=', 'i.credit_id')
+            ->whereNotNull('c.huella')
+            ->where('i.status', 'paid')
+            ->whereBetween(DB::raw('i.paid_at::date'), [$desde, $hasta])
+            ->groupBy('c.id')
+            ->selectRaw('c.id as credit_id, count(*) as cuotas')
+            ->pluck('cuotas', 'credit_id')
+            ->map(fn ($cuotas): int => (int) $cuotas)
+            ->all();
+
         $etiquetasCliente = $this->tagsByCustomer();
         $nombresEtiqueta = $this->tags()->mapWithKeys(
             fn (Tag $tag): array => [(int) $tag->id => $this->tagLabel($tag->name)]
@@ -68,7 +80,7 @@ final class CreditsMonthSummary
 
         return $pagos
             ->groupBy('credit_id')
-            ->map(function ($delCredito) use ($caja, $etiquetasCliente, $nombresEtiqueta): array {
+            ->map(function ($delCredito) use ($caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta): array {
                 $primera = $delCredito->first();
 
                 $monto = $delCredito->sum(function ($dia) use ($caja): float {
@@ -95,6 +107,8 @@ final class CreditsMonthSummary
                         default => __('resources.credits.periodicities.monthly'),
                     },
                     'payments' => $delCredito->count(),
+                    // Cuotas que se pagaron con ese dinero.
+                    'installments' => (int) ($cuotasPagadas[(int) $primera->credit_id] ?? 0),
                     'amount' => round((float) $monto, 2),
                     'tags' => $propias !== [] ? $propias : [__('ui.widgets.no_tag')],
                 ];
