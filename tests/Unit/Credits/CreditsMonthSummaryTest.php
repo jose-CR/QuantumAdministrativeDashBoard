@@ -117,31 +117,46 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(300.0, $filas->firstWhere('is_total', true)['amount']);
     }
 
-    public function test_la_cobranza_por_credito_recorre_cada_ingreso_del_cliente(): void
+    public function test_un_ingreso_que_no_es_pago_del_credito_no_entra(): void
     {
-        $conCredito = $this->clienteConCuota('Cliente Con Crédito', 100, '2026-10-10', ['Crédito de ventas']);
+        // El caso del arrendamiento: el cliente tiene una cuota de 80 y además un
+        // arrendamiento de 540. Solo cuenta el día en que el crédito registró pago.
+        $conCredito = $this->clienteConCuota('Cliente Con Crédito', 80, '2026-10-10', ['Crédito de ventas']);
 
-        $this->cobro($conCredito, 60, '2026-10-05');
+        $this->cobro($conCredito, 80, '2026-10-05');
         $this->cobro($conCredito, 500, '2026-09-30'); // fuera del rango
 
-        // Otro ingreso del mismo cliente, del rango: cuenta tal cual entró.
         Inflow::factory()->create([
             'customer_id' => $conCredito->id,
             'amount' => 540,
             'amount_paid' => 540,
-            'date' => '2026-10-06',
-            'invoice_number' => 'INV-CONTADO',
+            'date' => '2026-10-20',
+            'invoice_number' => 'INV-ARRENDAMIENTO',
         ]);
 
         $fila = app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31')[0];
 
-        $this->assertSame(600.0, $fila['amount']);
-        $this->assertSame(2, $fila['payments']);
+        $this->assertSame(80.0, $fila['amount']);
+        $this->assertSame(1, $fila['payments']);
     }
 
-    public function test_todos_los_ingresos_del_cliente_aparecen_juntos(): void
+    public function test_todos_los_creditos_sellados_aparecen_aunque_no_cobren(): void
     {
-        // Lo que pidió el taller: ingreso por ingreso, con el monto que entró.
+        $conCobro = $this->clienteConCuota('Cliente Que Paga', 80, '2026-10-10', ['Crédito de ventas']);
+        $sinCobro = $this->clienteConCuota('Cliente Que No Paga', 80, '2026-10-10', ['Crédito de ventas']);
+
+        $this->cobro($conCobro, 80, '2026-10-05');
+
+        $filas = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31'))->keyBy('customer');
+
+        $this->assertSame(80.0, $filas['Cliente Que Paga']['amount']);
+        $this->assertArrayHasKey('Cliente Que No Paga', $filas->all());
+        $this->assertSame(0.0, $filas['Cliente Que No Paga']['amount']);
+    }
+
+    public function test_la_cuota_manda_sobre_otros_ingresos_del_cliente(): void
+    {
+        // 540 de venta el 05 y 80 de cuota el 06: solo cuenta el día de la cuota.
         $cliente = $this->clienteConCuota('Cliente Dos Entradas', 80, '2026-10-20', ['Crédito de ventas']);
 
         Inflow::factory()->create([
@@ -156,7 +171,7 @@ class CreditsMonthSummaryTest extends TestCase
 
         $fila = app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31')[0];
 
-        $this->assertSame(620.0, $fila['amount']);
+        $this->assertSame(80.0, $fila['amount']);
         $this->assertSame([$cliente->full_name], [$fila['customer']]);
     }
 

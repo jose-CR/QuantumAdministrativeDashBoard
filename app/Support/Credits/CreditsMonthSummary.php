@@ -25,15 +25,15 @@ final class CreditsMonthSummary
 
 
     /**
-     * Cobrado en el rango: se recorre INGRESO POR INGRESO.
+     * Cobrado en el rango: todos los créditos sellados, con lo que se cobró de cada uno.
      *
-     * Para cada entrada de caja se pregunta si el cliente tiene un crédito con huella;
-     * si lo tiene, cuenta el monto que entró, tal cual. Así no queda ningún crédito
-     * afuera por no tener un pago registrado en el historial.
+     * Aparecen TODOS los créditos con huella (aunque no hayan cobrado nada en el
+     * rango), para que no falte ninguno en el informe.
      *
-     * El crédito de la fila es el sellado más reciente del cliente (de ahí salen la
-     * huella y el vendedor). La cantidad que se muestra son las cuotas pagadas de ese
-     * crédito dentro del rango.
+     * El monto sale de los días en que el crédito registró un pago: de ese día se
+     * toma lo que entró por caja (si en caja entraron 110 y al crédito se aplicaron
+     * 90, cuenta 110). Un ingreso del cliente que no coincide con un pago del crédito
+     * —un arrendamiento, una venta— no entra, porque no es cobro de la cuota.
      *
      * @return array<int, array{credit_id: int, huella: string, customer: string, vendedor: string, periodicity: string, payments: int, installments: int, amount: float, tags: array<int, string>}>
      */
@@ -41,41 +41,44 @@ final class CreditsMonthSummary
     {
         [$desde, $hasta] = $this->range($from, $to);
 
-        // Ingresos del rango, solo de clientes que tengan algún crédito sellado.
-        $ingresos = DB::table('inflows as f')
-            ->join('customers as cu', 'cu.id', '=', 'f.customer_id')
-            ->whereBetween('f.date', [$desde, $hasta])
-            ->where('f.amount_paid', '>', 0)
-            ->whereExists(fn ($sub) => $sub
-                ->select(DB::raw(1))
-                ->from('credits as c')
-                ->whereColumn('c.customer_id', 'f.customer_id')
-                ->whereNotNull('c.huella'))
-            ->groupBy('f.customer_id', 'cu.full_name')
-            ->selectRaw('f.customer_id, cu.full_name as customer, sum(f.amount_paid) as monto, count(*) as entradas')
-            ->get();
+        // Todos los créditos sellados: son las filas del informe.
+        $creditos = DB::table('credits as c')
+            ->join('customers as cu', 'cu.id', '=', 'c.customer_id')
+            ->whereNotNull('c.huella')
+            ->whereNotIn('c.status', ['cancelled', 'refinanced'])
+            ->get(['c.id', 'c.customer_id', 'c.huella', 'cu.full_name as customer', 'c.salesperson', 'c.periodicity']);
 
-        if ($ingresos->isEmpty()) {
+        if ($creditos->isEmpty()) {
             return [];
         }
 
-        // Crédito sellado más reciente de cada cliente: da huella, vendedor y periodicidad.
-        $creditos = DB::table('credits')
-            ->whereIn('customer_id', $ingresos->pluck('customer_id')->unique()->all())
-            ->whereNotNull('huella')
-            ->orderBy('id')
-            ->get(['id', 'customer_id', 'huella', 'salesperson', 'periodicity'])
-            ->keyBy('customer_id');
+        // Pagos del rango, por crédito y día.
+        $pagos = DB::table('payment_histories as p')
+            ->whereIn('p.credit_id', $creditos->pluck('id')->all())
+            ->whereBetween('p.payment_date', [$desde, $hasta])
+            ->selectRaw('p.credit_id, p.payment_date, sum(p.amount) as monto')
+            ->groupBy('p.credit_id', 'p.payment_date')
+            ->get()
+            ->groupBy('credit_id');
 
-        // Cuotas pagadas por crédito en el rango.
-        $cuotasPagadas = DB::table('installments as i')
+        // Caja del cliente en esas fechas: es el monto que de verdad entró.
+        $caja = DB::table('inflows')
+            ->whereNotNull('customer_id')
+            ->where('amount_paid', '>', 0)
+            ->whereBetween('date', [$desde, $hasta])
+            ->selectRaw('customer_id, date, sum(amount_paid) as total')
+            ->groupBy('customer_id', 'date')
+            ->get()
+            ->keyBy(fn ($fila): string => $fila->customer_id . '|' . $fila->date);
+
+        // Cuotas pagadas del crédito en el rango.
+        $cuotasPagadas = DB::table('installments')
             ->whereIn('credit_id', $creditos->pluck('id')->all())
             ->where('status', 'paid')
-            ->whereBetween(DB::raw('i.paid_at::date'), [$desde, $hasta])
+            ->whereBetween(DB::raw('paid_at::date'), [$desde, $hasta])
             ->groupBy('credit_id')
             ->selectRaw('credit_id, count(*) as cuotas')
             ->pluck('cuotas', 'credit_id')
-            ->map(fn ($cuotas): int => (int) $cuotas)
             ->all();
 
         $etiquetasCliente = $this->tagsByCustomer();
@@ -83,11 +86,18 @@ final class CreditsMonthSummary
             fn (Tag $tag): array => [(int) $tag->id => $this->tagLabel($tag->name)]
         )->all();
 
-        return $ingresos
-            ->map(function ($fila) use ($creditos, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta): array {
-                $credito = $creditos[$fila->customer_id];
+        return $creditos
+            ->map(function ($credito) use ($pagos, $caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta): array {
+                $dias = $pagos[$credito->id] ?? collect();
 
-                $propias = collect($etiquetasCliente[(int) $fila->customer_id] ?? [])
+                // Por cada día con pago: lo que entró por caja; si no hubo, lo aplicado.
+                $monto = $dias->sum(function ($dia) use ($credito, $caja): float {
+                    $deCaja = $caja[$credito->customer_id . '|' . $dia->payment_date] ?? null;
+
+                    return (float) ($deCaja->total ?? $dia->monto);
+                });
+
+                $propias = collect($etiquetasCliente[(int) $credito->customer_id] ?? [])
                     ->map(fn (int $id): ?string => $nombresEtiqueta[$id] ?? null)
                     ->filter()
                     ->values()
@@ -96,17 +106,16 @@ final class CreditsMonthSummary
                 return [
                     'credit_id' => (int) $credito->id,
                     'huella' => (string) $credito->huella,
-                    'customer' => (string) $fila->customer,
+                    'customer' => (string) $credito->customer,
                     'vendedor' => filled($credito->salesperson) ? (string) $credito->salesperson : __('ui.widgets.no_seller'),
                     'periodicity' => match ($credito->periodicity) {
                         'weekly' => __('resources.credits.periodicities.weekly'),
                         'yearly' => __('resources.credits.periodicities.yearly'),
                         default => __('resources.credits.periodicities.monthly'),
                     },
-                    'payments' => (int) $fila->entradas,
+                    'payments' => $dias->count(),
                     'installments' => (int) ($cuotasPagadas[(int) $credito->id] ?? 0),
-                    // Lo que entró por caja, tal cual.
-                    'amount' => round((float) $fila->monto, 2),
+                    'amount' => round((float) $monto, 2),
                     'tags' => $propias !== [] ? $propias : [__('ui.widgets.no_tag')],
                 ];
             })
