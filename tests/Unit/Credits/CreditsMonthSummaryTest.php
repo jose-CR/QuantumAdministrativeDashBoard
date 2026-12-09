@@ -327,14 +327,18 @@ class CreditsMonthSummaryTest extends TestCase
 
     public function test_los_dos_widgets_se_renderizan_con_los_filtros_del_tablero(): void
     {
-        $this->clienteConCuota('Cliente Visible', 120, '2026-10-10', ['Crédito de ventas']);
+        $cliente = $this->clienteConCuota('Cliente Visible', 120, '2026-10-10', ['Crédito de ventas']);
+
+        // Un cobro en el rango: sin movimiento, el widget de cobranza sale vacío y no
+        // hay fila de Total que mostrar.
+        $this->cobro($cliente, 60, '2026-10-10');
 
         $filtros = ['pageFilters' => ['startDate' => '2026-10-01', 'endDate' => '2026-10-31']];
 
         Livewire::test(CreditsDueWidget::class, $filtros)
             ->assertOk()
             // El título traducido, no el nombre de la clase.
-            ->assertSee(__('ui.widgets.credits_due_by_tag'))
+            ->assertSee(__('ui.widgets.due_by_tag'))
             ->assertDontSee('Credits Due By Tag')
             ->assertSee('Crédito de ventas')
             ->assertSee('Total');
