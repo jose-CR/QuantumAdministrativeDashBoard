@@ -170,6 +170,37 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(750.0, $fila['amount']);
     }
 
+    public function test_un_ingreso_marcado_con_la_etiqueta_prima_va_a_su_grupo(): void
+    {
+        $cliente = $this->clienteConCuota('Cliente Con Cuota', 80, '2026-10-10', ['Crédito de ventas']);
+        $this->cobro($cliente, 80, '2026-10-05');
+
+        // Cliente sin crédito, con un ingreso marcado como Prima (el caso de la prima de 400).
+        $sinCredito = Customer::factory()->create(['full_name' => 'Cliente Solo Prima']);
+        $ingreso = Inflow::factory()->create([
+            'customer_id' => $sinCredito->id,
+            'amount' => 400,
+            'amount_paid' => 400,
+            'date' => '2026-10-07',
+            'invoice_number' => 'INV-PRIMA',
+            'description' => 'PRIMA DE BICIMOTO ELECTRICA',
+        ]);
+
+        $ingreso->attachTag(Tag::findOrCreate('Prima', 'inflow'));
+
+        $filas = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31'));
+
+        $prima = $filas->firstWhere('customer', 'Cliente Solo Prima');
+
+        $this->assertNotNull($prima);
+        $this->assertSame(400.0, $prima['amount']);
+        $this->assertSame([__('ui.widgets.prima')], $prima['tags']);
+        $this->assertSame('', $prima['huella']);
+
+        // La cuota del otro cliente sigue en su etiqueta normal, no en Prima.
+        $this->assertContains('Crédito de ventas', $filas->firstWhere('customer', 'Cliente Con Cuota')['tags']);
+    }
+
     public function test_los_creditos_de_empresas_entran_aunque_no_haya_caja(): void
     {
         // Una empresa que paga por transferencia: el pago está en el crédito pero la

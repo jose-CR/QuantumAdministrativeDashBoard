@@ -30,7 +30,8 @@ final class CreditsMonthSummary
      * Aparecen los créditos con huella que tuvieron cobros en el rango (los que no
      * cobraron nada no generan fila) y, además, los créditos de clientes con la
      * etiqueta «Empresa», que pagan por transferencia y a veces la caja del mes no
-     * tiene el ingreso: en ese caso se toma lo aplicado al crédito.
+     * tiene el ingreso: en ese caso se toma lo aplicado al crédito. Los ingresos
+     * marcados con la etiqueta «Prima» entran como filas propias, agrupadas juntas.
      *
      * El monto sale de los días en que el crédito registró un pago, pero SOLO si hay un
      * ingreso del cliente cerca de ese día: si en caja entraron 110 y al crédito se
@@ -178,6 +179,42 @@ final class CreditsMonthSummary
             })
             // Sin cobros en el rango no hay fila: el informe es de lo que entró.
             ->filter(fn (array $fila): bool => $fila['amount'] > 0)
+            ->values();
+
+        // Ingresos marcados con una etiqueta «Prima»: se agrupan todos juntos, tengan o
+        // no crédito (la prima de 400 de José Luis Ortega, por ejemplo).
+        $primas = DB::table('inflows as f')
+            ->join('taggables as g', function ($union): void {
+                $union->on('g.taggable_id', '=', 'f.id')
+                    ->where('g.taggable_type', 'like', '%Inflow');
+            })
+            ->join('tags as t', 't.id', '=', 'g.tag_id')
+            ->leftJoin('customers as cu', 'cu.id', '=', 'f.customer_id')
+            ->whereBetween('f.date', [$desde, $hasta])
+            ->where('f.amount_paid', '>', 0)
+            ->whereRaw("t.name::text like '%Prima%'")
+            ->get(['f.id', 'f.date', 'f.customer_id', 'f.amount_paid', 'f.salesperson', 'cu.full_name as customer'])
+            ->map(function ($prima) use ($creditos): array {
+                // Si el cliente tiene crédito, se enseña su huella; si no, queda vacía.
+                $credito = $creditos->firstWhere('customer_id', $prima->customer_id);
+
+                return [
+                    'credit_id' => (int) ($credito->id ?? 0),
+                    'huella' => (string) ($credito->huella ?? ''),
+                    'customer' => (string) ($prima->customer ?? __('ui.widgets.no_customer')),
+                    'vendedor' => filled($prima->salesperson) ? (string) $prima->salesperson : __('ui.widgets.no_seller'),
+                    'periodicity' => '',
+                    'payments' => 1,
+                    'installments' => 0,
+                    'amount' => round((float) $prima->amount_paid, 2),
+                    'tags' => [__('ui.widgets.prima')],
+                    // No son cuotas: la columna dice «Prima».
+                    'cantidad' => __('ui.widgets.prima'),
+                ];
+            });
+
+        return $filas
+            ->concat($primas)
             ->sortByDesc('amount')
             ->values()
             ->all();
