@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\ElSalvadorCatalogo;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Spatie\Tags\HasTags;
 use Illuminate\Database\Eloquent\Builder;
@@ -182,6 +183,14 @@ class Customer extends Model
     {
         return $this->hasOne(Credit::class)
             ->latestOfMany('created_at');
+    }
+
+    /**
+     * Gestiones de cobranza: las llamadas/visitas registradas para este cliente.
+     */
+    public function gestiones(): HasMany
+    {
+        return $this->hasMany(Gestion::class);
     }
 
     public function attachments(): MorphMany

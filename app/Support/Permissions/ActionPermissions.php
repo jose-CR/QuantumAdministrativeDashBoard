@@ -22,6 +22,11 @@ final class ActionPermissions
 
     public const RETURN_CREDIT = 'Use:ReturnCredit';
 
+    /** Gestiones de cobranza: crear y ver la historia son dos botones distintos. */
+    public const CREATE_GESTION = 'Use:CreateGestion';
+
+    public const GESTION_HISTORY = 'Use:GestionHistory';
+
     public const CASH_REPORT = 'Use:CashReport';
 
     public const ACCOUNT_STATEMENT = 'Use:AccountStatement';
@@ -59,6 +64,8 @@ final class ActionPermissions
             self::REFINANCE_CREDIT => 'Refinanciar crédito',
             self::PAY_INSTALLMENT => 'Registrar pago de cuota',
             self::RETURN_CREDIT => 'Registrar devolución del bien',
+            self::CREATE_GESTION => 'Registrar gestión de cobranza',
+            self::GESTION_HISTORY => 'Ver el historial de gestiones',
             self::CASH_REPORT => 'Reporte de caja',
             self::ACCOUNT_STATEMENT => 'Estado de cuenta del cliente',
             self::OVERDUE_STATEMENT => 'Créditos vencidos (Excel)',

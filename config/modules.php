@@ -41,6 +41,8 @@ return [
             'state' => 'enabled',
             'paths' => [
                 'client/customers',
+                // La historia de gestiones se entra desde la ficha del cliente.
+                'client/gestiones',
             ],
         ],
 

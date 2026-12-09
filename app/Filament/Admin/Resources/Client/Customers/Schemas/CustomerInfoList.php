@@ -3,6 +3,8 @@
 namespace App\Filament\Admin\Resources\Client\Customers\Schemas;
 
 use App\Filament\Admin\Actions\AttachFileAction;
+use App\Filament\Admin\Actions\CreateGestionAction;
+use App\Filament\Admin\Actions\GestionHistoryAction;
 use App\Livewire\CustomerAttachments;
 use App\Models\Customer;
 use App\Models\Installment;
@@ -12,6 +14,7 @@ use App\Support\ElSalvadorCatalogo;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
@@ -186,7 +189,10 @@ class CustomerInfoList
                  */
                 Section::make(__('resources.clients.sections.active_credit'))
                     ->icon(Heroicon::CreditCard)
-                    ->visible(fn (Customer $record): bool => self::hasActiveCredit($record))
+                    // También se muestra si el cliente no tiene crédito activo pero ya
+                    // tiene gestiones: si no, su historia quedaría sin puerta de entrada.
+                    ->visible(fn (Customer $record): bool => self::hasActiveCredit($record)
+                        || $record->gestiones()->exists())
                     ->schema([
                         RepeatableEntry::make('activeCredit.items')
                             ->label(__('resources.clients.fields.vehicle'))
@@ -202,6 +208,19 @@ class CustomerInfoList
                             ])
                             ->columns(2)
                             ->contained(false)
+                            ->columnSpanFull(),
+
+                        /*
+                         * GESTIONES DE COBRANZA
+                         *
+                         * Uno crea (solo el comentario: el teléfono es el del cliente y
+                         * la persona sale de los vendedores) y el otro abre la historia,
+                         * donde se edita y se borra.
+                         */
+                        Actions::make([
+                            CreateGestionAction::make(),
+                            GestionHistoryAction::make(),
+                        ])
                             ->columnSpanFull(),
 
                         // Los créditos viejos no guardaron el bien: se avisa en vez de
