@@ -33,9 +33,10 @@ final class CreditsMonthSummary
      * tiene el ingreso: en ese caso se toma lo aplicado al crédito. Los ingresos
      * marcados con la etiqueta «Prima» entran como filas propias, agrupadas juntas.
      *
-     * El monto sale de los días en que el crédito registró un pago, pero SOLO si hay un
-     * ingreso del cliente cerca de ese día: si en caja entraron 110 y al crédito se
-     * aplicaron 90, cuenta 110; si no hay ingreso en el rango, no cuenta nada. Un ingreso del cliente que no coincide con un pago del crédito
+     * El monto sale de los ingresos del cliente en el rango: de los días con pago del
+     * crédito se toma lo que entró por caja (110 en caja y 90 aplicados -> 110), y de
+     * las cuotas o cancelaciones que entraron por caja aunque el pago no se haya
+     * registrado en el crédito. Un ingreso sin pago y sin cara de cuota no cuenta. Un ingreso del cliente que no coincide con un pago del crédito
      * —un arrendamiento, una venta— no entra, porque no es cobro de la cuota.
      *
      * @return array<int, array{credit_id: int, huella: string, customer: string, vendedor: string, periodicity: string, payments: int, installments: int, amount: float, tags: array<int, string>}>
@@ -81,12 +82,19 @@ final class CreditsMonthSummary
             ->get()
             ->groupBy('credit_id');
 
-        // Caja del cliente en el rango: es el monto que de verdad entró.
+        // Caja del cliente en el rango: es el monto que de verdad entró, y cuánto de
+        // eso está descrito como cuota o cancelación.
         $caja = DB::table('inflows')
             ->whereNotNull('customer_id')
             ->where('amount_paid', '>', 0)
             ->whereBetween('date', [$desde, $hasta])
-            ->selectRaw('customer_id, date, sum(amount_paid) as total')
+            ->selectRaw(
+                "customer_id, date, sum(amount_paid) as total,
+                 coalesce(sum(amount_paid) filter (
+                     where lower(coalesce(description, '')) like '%cuota%'
+                        or lower(coalesce(description, '')) like 'cancelaci%'
+                 ), 0) as cuota"
+            )
             ->groupBy('customer_id', 'date')
             ->orderBy('date')
             ->get()
@@ -151,6 +159,17 @@ final class CreditsMonthSummary
 
                     $tomadas[$mejor] = true;
                     $monto += (float) $entradas[$mejor]->total;
+                }
+
+                // Cuotas y cancelaciones que entraron por caja pero que nadie registró
+                // como pago en el crédito: cuentan igual, es plata que entró.
+                foreach ($entradas as $indice => $entrada) {
+                    if (isset($tomadas[$indice]) || (float) $entrada->cuota <= 0) {
+                        continue;
+                    }
+
+                    $tomadas[$indice] = true;
+                    $monto += (float) $entrada->cuota;
                 }
 
                 $monto = (float) $monto;

@@ -229,6 +229,28 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(300.0, $fila['amount']);
     }
 
+    public function test_una_cuota_de_caja_sin_pago_registrado_si_cuenta(): void
+    {
+        // El caso de José Lisandro: la cuota de 200 entró por caja y nadie registró el
+        // pago en el crédito.
+        $cliente = $this->clienteConCuota('Cliente Cuota Sin Pago', 200, '2026-10-10', ['Crédito de ventas']);
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 200,
+            'amount_paid' => 200,
+            'date' => '2026-10-16',
+            'invoice_number' => 'INV-CUOTA-200',
+            'description' => 'Cuota N° 3 de 30 por compra de motocicleta eléctrica',
+        ]);
+
+        $fila = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31'))
+            ->firstWhere('customer', 'Cliente Cuota Sin Pago');
+
+        $this->assertNotNull($fila);
+        $this->assertSame(200.0, $fila['amount']);
+    }
+
     public function test_un_pago_sin_ingreso_en_el_rango_no_suma(): void
     {
         // El caso de Claudia: pago de 250 el 30/11 pero sin ingreso de caja en noviembre.
