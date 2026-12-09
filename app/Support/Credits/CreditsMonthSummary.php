@@ -107,7 +107,7 @@ final class CreditsMonthSummary
             fn (Tag $tag): array => [(int) $tag->id => $this->tagLabel($tag->name)]
         )->all();
 
-        return $creditos
+        $filas = $creditos
             ->map(function ($credito) use ($pagos, $caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta, $empresas): array {
                 $dias = ($pagos[$credito->id] ?? collect())->sortBy('payment_date')->values();
                 $entradas = $caja[$credito->customer_id] ?? collect();
