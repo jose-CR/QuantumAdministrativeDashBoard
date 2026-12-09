@@ -30,9 +30,9 @@ final class CreditsMonthSummary
      * Aparecen los créditos con huella que tuvieron cobros en el rango: los que no
      * cobraron nada no generan fila.
      *
-     * El monto sale de los días en que el crédito registró un pago: de ese día se
-     * toma lo que entró por caja (si en caja entraron 110 y al crédito se aplicaron
-     * 90, cuenta 110). Un ingreso del cliente que no coincide con un pago del crédito
+     * El monto sale de los días en que el crédito registró un pago, pero SOLO si hay un
+     * ingreso del cliente cerca de ese día: si en caja entraron 110 y al crédito se
+     * aplicaron 90, cuenta 110; si no hay ingreso en el rango, no cuenta nada. Un ingreso del cliente que no coincide con un pago del crédito
      * —un arrendamiento, una venta— no entra, porque no es cobro de la cuota.
      *
      * @return array<int, array{credit_id: int, huella: string, customer: string, vendedor: string, periodicity: string, payments: int, installments: int, amount: float, tags: array<int, string>}>
@@ -117,15 +117,15 @@ final class CreditsMonthSummary
                         }
                     }
 
-                    if ($mejor !== null) {
-                        $tomadas[$mejor] = true;
-                        $monto += (float) $entradas[$mejor]->total;
-
+                    // Sin ingreso cerca no se suma nada: si en caja no entró plata ese
+                    // mes, el cobro no es de este rango (el pago pudo cargarse antes o la
+                    // caja registrarse después).
+                    if ($mejor === null) {
                         continue;
                     }
 
-                    // Sin ingreso cerca: se usa lo aplicado al crédito.
-                    $monto += (float) $dia->monto;
+                    $tomadas[$mejor] = true;
+                    $monto += (float) $entradas[$mejor]->total;
                 }
 
                 $monto = (float) $monto;
@@ -153,7 +153,7 @@ final class CreditsMonthSummary
                 ];
             })
             // Sin cobros en el rango no hay fila: el informe es de lo que entró.
-            ->filter(fn (array $fila): bool => $fila['payments'] > 0)
+            ->filter(fn (array $fila): bool => $fila['amount'] > 0)
             ->sortByDesc('amount')
             ->values()
             ->all();

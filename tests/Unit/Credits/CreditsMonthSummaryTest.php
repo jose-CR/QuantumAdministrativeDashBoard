@@ -170,6 +170,26 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(750.0, $fila['amount']);
     }
 
+    public function test_un_pago_sin_ingreso_en_el_rango_no_suma(): void
+    {
+        // El caso de Claudia: pago de 250 el 30/11 pero sin ingreso de caja en noviembre.
+        $cliente = $this->clienteConCuota('Cliente Sin Caja', 250, '2026-10-10', ['Crédito de ventas']);
+        $credito = $cliente->credits()->first();
+
+        $credito->paymentHistories()->create([
+            'amount' => 250,
+            'payment_method' => 'cash',
+            'payment_date' => '2026-11-30',
+            'previous_balance' => 250,
+            'new_balance' => 0,
+        ]);
+
+        $this->assertSame(
+            [],
+            app(CreditsMonthSummary::class)->collectedByCredit('2026-11-01', '2026-11-30'),
+        );
+    }
+
     public function test_un_credito_sin_cobros_en_el_rango_no_genera_fila(): void
     {
         $conCobro = $this->clienteConCuota('Cliente Que Paga', 80, '2026-10-10', ['Crédito de ventas']);
