@@ -57,14 +57,19 @@ class CreditsMonthSummaryTest extends TestCase
         return $cliente;
     }
 
-    private function cobro(Customer $cliente, float $monto, string $fecha): void
+    /**
+     * Pago de cuota: es lo que cuenta la cobranza del informe.
+     */
+    private function cobro(Customer $cliente, float $monto, string $fecha, ?Credit $credito = null): void
     {
-        Inflow::factory()->create([
-            'customer_id' => $cliente->id,
+        $credito ??= $cliente->credits()->firstOrFail();
+
+        $credito->paymentHistories()->create([
             'amount' => $monto,
-            'amount_paid' => $monto,
-            'date' => $fecha,
-            'invoice_number' => 'INV-' . uniqid(),
+            'payment_method' => 'cash',
+            'payment_date' => $fecha,
+            'previous_balance' => 1000,
+            'new_balance' => 1000 - $monto,
         ]);
     }
 
@@ -92,20 +97,51 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(300.0, $filas->firstWhere('is_total', true)['amount']);
     }
 
-    public function test_la_cobranza_del_rango_solo_de_clientes_con_credito(): void
+    public function test_la_cobranza_cuenta_solo_los_pagos_de_cuota(): void
     {
         $conCredito = $this->clienteConCuota('Cliente Con Crédito', 100, '2026-10-10', ['Crédito de ventas']);
-        $sinCredito = Customer::factory()->create(['full_name' => 'Cliente De Contado']);
 
         $this->cobro($conCredito, 60, '2026-10-05');
         $this->cobro($conCredito, 500, '2026-09-30'); // fuera del rango
-        $this->cobro($sinCredito, 999, '2026-10-07'); // no tiene crédito
+
+        // Un ingreso que NO es pago de cuota (venta de contado del mismo cliente):
+        // antes se sumaba a la cobranza y no debe.
+        Inflow::factory()->create([
+            'customer_id' => $conCredito->id,
+            'amount' => 540,
+            'amount_paid' => 540,
+            'date' => '2026-10-06',
+            'invoice_number' => 'INV-CONTADO',
+        ]);
 
         $filas = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
             ->keyBy('tag');
 
         $this->assertSame(60.0, $filas['Crédito de ventas']['amount']);
         $this->assertSame(60.0, $filas->firstWhere('is_total', true)['amount']);
+    }
+
+    public function test_un_ingreso_de_venta_y_un_pago_de_cuota_no_se_suman_juntos(): void
+    {
+        // El caso reportado: el cliente entró 540 (otra cosa) y 80 (cuota) y el
+        // informe mostraba 620.
+        $cliente = $this->clienteConCuota('Cliente Dos Entradas', 80, '2026-10-20', ['Crédito de ventas']);
+
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 540,
+            'amount_paid' => 540,
+            'date' => '2026-10-05',
+            'invoice_number' => 'INV-VENTA',
+        ]);
+
+        $this->cobro($cliente, 80, '2026-10-06');
+
+        $fila = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
+            ->firstWhere('tag', 'Crédito de ventas');
+
+        $this->assertSame(80.0, $fila['amount']);
+        $this->assertSame([['name' => 'Cliente Dos Entradas', 'amount' => 80.0]], $fila['customers']);
     }
 
     public function test_el_total_no_cuenta_dos_veces_al_cliente_con_dos_etiquetas(): void
@@ -156,18 +192,17 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame([100.0, 50.0], array_column($fila['customers'], 'amount'));
     }
 
-    public function test_la_cobranza_filtra_por_vendedor(): void
+    public function test_la_cobranza_filtra_por_el_vendedor_del_credito(): void
     {
-        $cliente = $this->clienteConCuota('Cliente Vendedor', 100, '2026-10-10', ['Crédito de ventas']);
+        // El vendedor vive en el crédito: es el que se usa para filtrar la cobranza.
+        $ana = $this->clienteConCuota('Cliente de Ana', 100, '2026-10-10', ['Crédito de ventas']);
+        $ana->credits()->first()->update(['salesperson' => 'Vendedor A']);
 
-        Inflow::factory()->create([
-            'customer_id' => $cliente->id, 'amount' => 60, 'amount_paid' => 60,
-            'date' => '2026-10-05', 'salesperson' => 'Vendedor A', 'invoice_number' => 'INV-A',
-        ]);
-        Inflow::factory()->create([
-            'customer_id' => $cliente->id, 'amount' => 40, 'amount_paid' => 40,
-            'date' => '2026-10-06', 'salesperson' => 'Vendedor B', 'invoice_number' => 'INV-B',
-        ]);
+        $beto = $this->clienteConCuota('Cliente de Beto', 100, '2026-10-10', ['Crédito de ventas']);
+        $beto->credits()->first()->update(['salesperson' => 'Vendedor B']);
+
+        $this->cobro($ana, 60, '2026-10-05');
+        $this->cobro($beto, 40, '2026-10-06');
 
         $resumen = app(CreditsMonthSummary::class);
 

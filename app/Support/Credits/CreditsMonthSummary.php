@@ -52,21 +52,33 @@ final class CreditsMonthSummary
      *
      * @return array<int, array{tag: string, amount: float, is_total: bool, customers: array<int, array{name: string, amount: float}>}>
      */
+    /**
+     * Cobranza del rango: pagos de cuotas agrupados por etiqueta del cliente.
+     *
+     * @return array<int, array{tag: string, amount: float, is_total: bool, customers: array<int, array{name: string, amount: float}>}>
+     */
     public function collected(?string $from = null, ?string $to = null, ?string $salesperson = null): array
     {
         [$desde, $hasta] = $this->range($from, $to);
 
-        $montos = DB::table('inflows as f')
-            ->whereBetween('f.date', [$desde, $hasta])
-            ->whereNotNull('f.customer_id')
-            ->when(filled($salesperson), fn ($query) => $query->where('f.salesperson', $salesperson))
-            ->whereExists(fn ($query) => $query
-                ->select(DB::raw(1))
-                ->from('credits as c')
-                ->whereColumn('c.customer_id', 'f.customer_id'))
-            ->groupBy('f.customer_id')
-            ->select('f.customer_id', DB::raw('sum(f.amount_paid) as total'))
-            ->pluck('total', 'f.customer_id')
+        /*
+         * Se cobra lo que se pagó DE CUOTAS: `payment_histories`.
+         *
+         * Antes sumaba `inflows.amount_paid` de cualquier cliente con crédito, así que
+         * una venta de contado del mismo cliente entraba como si fuera cobranza del
+         * crédito. Un cliente con una entrada de 540 (venta) y otra de 80 (cuota)
+         * aparecía con 620 cuando lo cobrado de cuota eran 80.
+         *
+         * El vendedor se lee del crédito (`credits.salesperson`), que es donde ahora
+         * vive quién vendió; `payment_histories` no guarda vendedor.
+         */
+        $montos = DB::table('payment_histories as p')
+            ->join('credits as c', 'c.id', '=', 'p.credit_id')
+            ->whereBetween('p.payment_date', [$desde, $hasta])
+            ->when(filled($salesperson), fn ($query) => $query->where('c.salesperson', $salesperson))
+            ->groupBy('c.customer_id')
+            ->select('c.customer_id', DB::raw('sum(p.amount) as total'))
+            ->pluck('total', 'c.customer_id')
             ->map(fn ($total): float => (float) $total)
             ->all();
 
