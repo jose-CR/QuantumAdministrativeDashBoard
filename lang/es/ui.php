@@ -312,6 +312,8 @@ return [
         'end_date' => 'Hasta',
         'all_salespeople' => 'Todos los vendedores',
         'credits_due_by_tag' => 'Cuotas que vencen en el rango, por etiqueta',
+        'payment_count' => ':count pago|:count pagos',
+        'collected_empty' => 'No hay créditos sellados con cobros en el rango. Si faltan créditos, creales la huella desde la tabla de créditos.',
         'due_by_tag' => 'Cuotas que vencen en el rango, por etiqueta',
         'credit_count' => ':count crédito|:count créditos',
         'installment_count' => ':count cuota|:count cuotas',

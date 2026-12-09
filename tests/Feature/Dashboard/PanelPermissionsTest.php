@@ -8,7 +8,7 @@ use App\Filament\Admin\pages\DataTransfer;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
 use App\Filament\Admin\Widgets\CashFlowStatsWidget;
 use App\Filament\Admin\Widgets\CashInvoicesWidget;
-use App\Filament\Admin\Widgets\CreditsCollectedByTagWidget;
+use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
 use App\Filament\Admin\Widgets\CreditsStatsWidget;
 use App\Filament\Admin\Widgets\CustomersStatsWidget;
@@ -39,7 +39,7 @@ class PanelPermissionsTest extends TestCase
             ArticlesStatsWidget::class,
             OverdueCreditsWidget::class,
             CreditsDueWidget::class,
-            CreditsCollectedByTagWidget::class,
+            CreditsCollectedWidget::class,
             CashInvoicesWidget::class,
         ];
     }

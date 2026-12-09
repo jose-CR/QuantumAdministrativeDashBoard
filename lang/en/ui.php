@@ -312,6 +312,8 @@ return [
         'end_date' => 'To',
         'all_salespeople' => 'All salespeople',
         'credits_due_by_tag' => 'Installments due in the range, by tag',
+        'payment_count' => ':count payment|:count payments',
+        'collected_empty' => 'No sealed credits have collections in the range. If credits are missing, create their fingerprint from the credits table.',
         'due_by_tag' => 'Installments due in the range, by tag',
         'credit_count' => ':count credit|:count credits',
         'installment_count' => ':count installment|:count installments',

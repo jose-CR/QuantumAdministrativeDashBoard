@@ -23,6 +23,87 @@ use Illuminate\Support\Facades\DB;
 final class CreditsMonthSummary
 {
 
+
+    /**
+     * Cobrado en el rango, una fila por CRÉDITO SELLADO, con sus etiquetas.
+     *
+     * El monto es el que ENTRÓ POR CAJA ese día, no lo aplicado al crédito: si en
+     * caja entraron 110 y al crédito se aplicaron 90, cuenta 110. Cuando no hay
+     * ingreso de caja ese día se usa el monto del pago registrado en el crédito.
+     *
+     * @return array<int, array{credit_id: int, huella: string, customer: string, vendedor: string, periodicity: string, payments: int, amount: float, tags: array<int, string>}>
+     */
+    public function collectedByCredit(?string $from = null, ?string $to = null): array
+    {
+        [$desde, $hasta] = $this->range($from, $to);
+
+        // Pagos registrados en cada crédito, día por día.
+        $pagos = DB::table('payment_histories as p')
+            ->join('credits as c', 'c.id', '=', 'p.credit_id')
+            ->join('customers as cu', 'cu.id', '=', 'c.customer_id')
+            ->whereNotNull('c.huella')
+            ->whereBetween('p.payment_date', [$desde, $hasta])
+            ->selectRaw('c.id as credit_id, c.customer_id, c.huella, cu.full_name as customer, c.salesperson, c.periodicity, p.payment_date, sum(p.amount) as monto')
+            ->groupBy('c.id', 'c.customer_id', 'c.huella', 'cu.full_name', 'c.salesperson', 'c.periodicity', 'p.payment_date')
+            ->get();
+
+        if ($pagos->isEmpty()) {
+            return [];
+        }
+
+        // Caja del cliente en esas fechas: es el monto que de verdad entró.
+        $caja = DB::table('inflows')
+            ->whereNotNull('customer_id')
+            ->where('amount_paid', '>', 0)
+            ->whereBetween('date', [$desde, $hasta])
+            ->selectRaw('customer_id, date, sum(amount_paid) as total')
+            ->groupBy('customer_id', 'date')
+            ->get()
+            ->keyBy(fn ($fila): string => $fila->customer_id . '|' . $fila->date);
+
+        $etiquetasCliente = $this->tagsByCustomer();
+        $nombresEtiqueta = $this->tags()->mapWithKeys(
+            fn (Tag $tag): array => [(int) $tag->id => $this->tagLabel($tag->name)]
+        )->all();
+
+        return $pagos
+            ->groupBy('credit_id')
+            ->map(function ($delCredito) use ($caja, $etiquetasCliente, $nombresEtiqueta): array {
+                $primera = $delCredito->first();
+
+                $monto = $delCredito->sum(function ($dia) use ($caja): float {
+                    $deCaja = $caja[$dia->customer_id . '|' . $dia->payment_date] ?? null;
+
+                    // Con ingreso de caja ese día manda la caja; si no, el pago del crédito.
+                    return (float) ($deCaja->total ?? $dia->monto);
+                });
+
+                $propias = collect($etiquetasCliente[(int) $primera->customer_id] ?? [])
+                    ->map(fn (int $id): ?string => $nombresEtiqueta[$id] ?? null)
+                    ->filter()
+                    ->values()
+                    ->all();
+
+                return [
+                    'credit_id' => (int) $primera->credit_id,
+                    'huella' => (string) $primera->huella,
+                    'customer' => (string) $primera->customer,
+                    'vendedor' => filled($primera->salesperson) ? (string) $primera->salesperson : __('ui.widgets.no_seller'),
+                    'periodicity' => match ($primera->periodicity) {
+                        'weekly' => __('resources.credits.periodicities.weekly'),
+                        'yearly' => __('resources.credits.periodicities.yearly'),
+                        default => __('resources.credits.periodicities.monthly'),
+                    },
+                    'payments' => $delCredito->count(),
+                    'amount' => round((float) $monto, 2),
+                    'tags' => $propias !== [] ? $propias : [__('ui.widgets.no_tag')],
+                ];
+            })
+            ->sortByDesc('amount')
+            ->values()
+            ->all();
+    }
+
     /**
      * Cuotas que vencen en el rango, una fila por CRÉDITO SELLADO.
      *

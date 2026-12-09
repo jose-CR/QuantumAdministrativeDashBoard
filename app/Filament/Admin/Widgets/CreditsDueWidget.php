@@ -13,8 +13,7 @@ use Illuminate\View\View;
  * Cuotas que vencen en el rango, agrupadas por ETIQUETA del cliente.
  *
  * Solo entran los créditos con huella digital y cada crédito se identifica con ella.
- * Los grupos se pliegan igual que los adjuntos del cliente, así una etiqueta con
- * muchos créditos no alarga el tablero.
+ * Los grupos se pliegan igual que los adjuntos del cliente.
  */
 class CreditsDueWidget extends Widget
 {
@@ -26,7 +25,7 @@ class CreditsDueWidget extends Widget
 
     protected int|string|array $columnSpan = 'full';
 
-    protected string $view = 'filament.admin.widgets.credits-due';
+    protected string $view = 'filament.admin.widgets.credits-by-tag';
 
     public function render(): View
     {
@@ -35,53 +34,18 @@ class CreditsDueWidget extends Widget
             ($this->pageFilters ?? [])['endDate'] ?? null,
         );
 
-        $grupos = $this->agrupar($filas);
-
         return view($this->view, [
-            'grupos' => $grupos,
-            // Un cliente con dos etiquetas aparece en las dos: el total suma los
-            // créditos distintos, no las filas.
-            'total' => round(collect($filas)->sum('amount'), 2),
+            'titulo' => __('ui.widgets.due_by_tag'),
+            'vacio' => __('ui.widgets.due_empty'),
+            'tono' => 'vencido',
             'rango' => $this->range(),
+            'total' => round(collect($filas)->sum('amount'), 2),
+            'grupos' => AgrupaCreditosPorEtiqueta::armar(
+                $filas,
+                fn (int $cuotas): string => trans_choice('ui.widgets.installment_count', $cuotas),
+                'installments',
+            ),
         ]);
-    }
-
-    /**
-     * Etiqueta → créditos (con su vendedor a la vista en cada fila).
-     *
-     * @param  array<int, array<string, mixed>>  $filas
-     * @return array<int, array{etiqueta: string, total: float, creditos: int, filas: array<int, array<string, mixed>>}>
-     */
-    private function agrupar(array $filas): array
-    {
-        $grupos = [];
-
-        foreach ($filas as $fila) {
-            foreach ($fila['tags'] as $etiqueta) {
-                $grupos[$etiqueta] ??= [
-                    'etiqueta' => $etiqueta,
-                    'total' => 0.0,
-                    'creditos' => 0,
-                    'filas' => [],
-                ];
-
-                $grupos[$etiqueta]['total'] += (float) $fila['amount'];
-                $grupos[$etiqueta]['creditos']++;
-                $grupos[$etiqueta]['filas'][] = $fila;
-            }
-        }
-
-        return collect($grupos)
-            ->map(fn (array $grupo): array => array_merge($grupo, [
-                'total' => round($grupo['total'], 2),
-            ]))
-            // La etiqueta que más vence primero; «Sin etiqueta» al final.
-            ->sortBy(fn (array $grupo): array => [
-                $grupo['etiqueta'] === __('ui.widgets.no_tag'),
-                -$grupo['total'],
-            ])
-            ->values()
-            ->all();
     }
 
     /**

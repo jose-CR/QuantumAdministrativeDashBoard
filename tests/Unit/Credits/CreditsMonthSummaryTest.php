@@ -2,7 +2,7 @@
 
 namespace Tests\Unit\Credits;
 
-use App\Filament\Admin\Widgets\CreditsCollectedByTagWidget;
+use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
 use App\Models\Credit;
 use App\Models\Customer;
@@ -302,7 +302,7 @@ class CreditsMonthSummaryTest extends TestCase
             ->assertSee('Crédito de ventas')
             ->assertSee('Total');
 
-        Livewire::test(CreditsCollectedByTagWidget::class, $filtros)
+        Livewire::test(CreditsCollectedWidget::class, $filtros)
             ->assertOk()
             ->assertSee('Total');
     }
@@ -310,6 +310,6 @@ class CreditsMonthSummaryTest extends TestCase
     public function test_los_widgets_se_renderizan_sin_filtros(): void
     {
         Livewire::test(CreditsDueWidget::class)->assertOk();
-        Livewire::test(CreditsCollectedByTagWidget::class)->assertOk();
+        Livewire::test(CreditsCollectedWidget::class)->assertOk();
     }
 }
