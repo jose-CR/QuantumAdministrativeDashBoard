@@ -616,4 +616,16 @@ return [
         'comment_required' => 'Escribí el comentario de la gestión.',
         'failed' => 'No se pudo registrar la gestión',
     ],
+
+    'fingerprint' => [
+        'action' => 'Crear huella',
+        'label' => 'Huella digital',
+        'heading' => 'Crear la huella del crédito #:id',
+        'description' => 'Sella los datos del crédito (cliente, montos, plazo y fecha de inicio) con la clave del sistema. Sirve para detectar si alguien los cambia por fuera del panel.',
+        'submit' => 'Crear huella',
+        'verified' => 'Verificada',
+        'altered' => 'Alterada',
+        'done_title' => 'Huella creada',
+        'done_body' => 'El crédito #:id quedó sellado.',
+    ],
 ];

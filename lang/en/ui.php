@@ -616,4 +616,16 @@ return [
         'comment_required' => 'Write the follow-up comment.',
         'failed' => 'The follow-up could not be saved',
     ],
+
+    'fingerprint' => [
+        'action' => 'Create fingerprint',
+        'label' => 'Fingerprint',
+        'heading' => 'Create the fingerprint for credit #:id',
+        'description' => 'Seals the credit data (customer, amounts, term and start date) with the system key. It is used to detect changes made outside the panel.',
+        'submit' => 'Create fingerprint',
+        'verified' => 'Verified',
+        'altered' => 'Altered',
+        'done_title' => 'Fingerprint created',
+        'done_body' => 'Credit #:id has been sealed.',
+    ],
 ];

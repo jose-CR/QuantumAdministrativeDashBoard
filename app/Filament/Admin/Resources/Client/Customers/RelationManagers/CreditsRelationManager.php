@@ -2,9 +2,11 @@
 
 namespace App\Filament\Admin\Resources\Client\Customers\RelationManagers;
 
+use App\Filament\Admin\Actions\CreateFingerprintAction;
 use App\Filament\Admin\Actions\RefinanceCreditAction;
 use App\Filament\Admin\Actions\ReturnCreditAction;
 use App\Models\Credit;
+use App\Support\Credits\CreditFingerprint;
 use App\Support\CreditStatus;
 use Filament\Actions\ViewAction;
 use Filament\Infolists\Components\RepeatableEntry;
@@ -69,6 +71,19 @@ class CreditsRelationManager extends RelationManager
                     ->schema([
                         Grid::make(3)
                             ->schema([
+                                // Huella digital: dice si el crédito sigue igual que
+                                // cuando se selló. Solo aparece si tiene huella.
+                                TextEntry::make('huella')
+                                    ->label(__('ui.fingerprint.label'))
+                                    ->badge()
+                                    ->state(fn (Credit $record): string => CreditFingerprint::verify($record)
+                                        ? __('ui.fingerprint.verified')
+                                        : __('ui.fingerprint.altered'))
+                                    ->color(fn (Credit $record): string => CreditFingerprint::verify($record)
+                                        ? 'success'
+                                        : 'danger')
+                                    ->visible(fn (Credit $record): bool => CreditFingerprint::has($record)),
+
                                 TextEntry::make('status')
                                     ->label(__('resources.credits.credits.status'))
                                     ->badge()
@@ -192,6 +207,9 @@ class CreditsRelationManager extends RelationManager
 
                 // Devolución del bien: el crédito queda en el historial como «Devuelto».
                 ReturnCreditAction::make(),
+
+                // Sella los créditos viejos; desaparece cuando ya tienen huella.
+                CreateFingerprintAction::make(),
             ]);
     }
 }

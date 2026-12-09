@@ -27,6 +27,9 @@ final class ActionPermissions
 
     public const GESTION_HISTORY = 'Use:GestionHistory';
 
+    /** Sellar créditos viejos con su huella digital. */
+    public const CREATE_FINGERPRINT = 'Use:CreateFingerprint';
+
     public const CASH_REPORT = 'Use:CashReport';
 
     public const ACCOUNT_STATEMENT = 'Use:AccountStatement';
@@ -66,6 +69,7 @@ final class ActionPermissions
             self::RETURN_CREDIT => 'Registrar devolución del bien',
             self::CREATE_GESTION => 'Registrar gestión de cobranza',
             self::GESTION_HISTORY => 'Ver el historial de gestiones',
+            self::CREATE_FINGERPRINT => 'Crear la huella digital de un crédito',
             self::CASH_REPORT => 'Reporte de caja',
             self::ACCOUNT_STATEMENT => 'Estado de cuenta del cliente',
             self::OVERDUE_STATEMENT => 'Créditos vencidos (Excel)',

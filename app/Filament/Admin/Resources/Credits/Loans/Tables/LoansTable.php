@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Credits\Loans\Tables;
 
+use App\Filament\Admin\Actions\CreateFingerprintAction;
 use App\Filament\Admin\Actions\ReturnCreditAction;
 use App\Models\ArticleUnit;
 use App\Models\Transportation;
@@ -126,6 +127,7 @@ class LoansTable
             ])
             ->recordActions([
                 ReturnCreditAction::make(),
+                CreateFingerprintAction::make(),
                 EditAction::make(),
                 DeleteAction::make(),
             ])

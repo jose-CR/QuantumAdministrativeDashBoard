@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Credits\CreditFingerprint;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
@@ -21,6 +22,27 @@ class Credit extends Model
      */
     protected static function booted(): void
     {
+        /*
+         * Huella digital del crédito.
+         *
+         * La escribe el propio modelo para que ningún camino (formulario, importación,
+         * servicio) se olvide de sellarla. Las ediciones hechas desde la aplicación
+         * la regeneran porque son legítimas; una escritura por fuera de Eloquent deja
+         * la huella vieja y no cuadra.
+         */
+        static::created(function (Credit $credit): void {
+            CreditFingerprint::assign($credit);
+        });
+
+        static::updated(function (Credit $credit): void {
+            $cambioLaIdentidad = collect(CreditFingerprint::CAMPOS)
+                ->contains(fn (string $campo): bool => $credit->wasChanged($campo));
+
+            if ($cambioLaIdentidad) {
+                CreditFingerprint::refresh($credit);
+            }
+        });
+
         static::deleting(function (Credit $credit): void {
             // El estado guardado, no el de la instancia: un objeto viejo en memoria
             // puede seguir diciendo 'active' cuando en la base ya está refinanciado.
