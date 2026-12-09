@@ -22,6 +22,66 @@ use Illuminate\Support\Facades\DB;
  */
 final class CreditsMonthSummary
 {
+
+    /**
+     * Cuotas que vencen en el rango, una fila por CRÉDITO SELLADO.
+     *
+     * Solo entran los créditos con huella: la huella es el identificador del crédito
+     * en este informe (los créditos viejos sin sellar se sellan con el botón
+     * «Crear huella»).
+     *
+     * Cada fila trae las etiquetas del cliente: la pantalla agrupa por etiqueta, y un
+     * cliente con dos etiquetas aparece en las dos (el total las cuenta una sola vez
+     * porque suma créditos distintos).
+     *
+     * @return array<int, array{credit_id: int, huella: string, customer: string, vendedor: string, periodicity: string, installments: int, amount: float, tags: array<int, string>}>
+     */
+    public function dueByCredit(?string $from = null, ?string $to = null): array
+    {
+        [$desde, $hasta] = $this->range($from, $to);
+
+        $filas = DB::table('installments as i')
+            ->join('credits as c', 'c.id', '=', 'i.credit_id')
+            ->join('customers as cu', 'cu.id', '=', 'c.customer_id')
+            ->whereNotNull('c.huella')
+            ->whereNotIn('c.status', ['cancelled', 'refinanced'])
+            ->whereBetween('i.due_date', [$desde, $hasta])
+            ->groupBy('c.id', 'c.huella', 'cu.full_name', 'c.salesperson', 'c.periodicity')
+            ->selectRaw('c.id as credit_id, c.customer_id, c.huella, cu.full_name as customer, c.salesperson, c.periodicity, count(*) as installments, sum(i.amount) as amount')
+            ->orderByDesc('amount')
+            ->get();
+
+        // Etiquetas del cliente: id => nombre legible.
+        $etiquetasCliente = $this->tagsByCustomer();
+        $nombresEtiqueta = $this->tags()->mapWithKeys(
+            fn (Tag $tag): array => [(int) $tag->id => $this->tagLabel($tag->name)]
+        )->all();
+
+        return $filas->map(function ($fila) use ($etiquetasCliente, $nombresEtiqueta): array {
+            $propias = collect($etiquetasCliente[(int) $fila->customer_id] ?? [])
+                ->map(fn (int $id): ?string => $nombresEtiqueta[$id] ?? null)
+                ->filter()
+                ->values()
+                ->all();
+
+            return [
+                'credit_id' => (int) $fila->credit_id,
+                'huella' => (string) $fila->huella,
+                'customer' => (string) $fila->customer,
+                'vendedor' => filled($fila->salesperson) ? (string) $fila->salesperson : __('ui.widgets.no_seller'),
+                'periodicity' => match ($fila->periodicity) {
+                    'weekly' => __('resources.credits.periodicities.weekly'),
+                    'yearly' => __('resources.credits.periodicities.yearly'),
+                    default => __('resources.credits.periodicities.monthly'),
+                },
+                'installments' => (int) $fila->installments,
+                'amount' => round((float) $fila->amount, 2),
+                // Sin etiqueta no se pierde: va a su propio grupo.
+                'tags' => $propias !== [] ? $propias : [__('ui.widgets.no_tag')],
+            ];
+        })->all();
+    }
+
     /**
      * Lo que vence en el rango, por etiqueta.
      *

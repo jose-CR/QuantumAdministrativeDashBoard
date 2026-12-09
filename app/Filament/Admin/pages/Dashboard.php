@@ -10,7 +10,7 @@ use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
 use App\Filament\Admin\Widgets\CashFlowStatsWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedByTagWidget;
-use App\Filament\Admin\Widgets\CreditsDueByTagWidget;
+use App\Filament\Admin\Widgets\CreditsDueWidget;
 use App\Filament\Admin\Widgets\CashInvoicesWidget;
 use App\Filament\Admin\Widgets\CreditsStatsWidget;
 use App\Filament\Admin\Widgets\CustomersStatsWidget;
@@ -39,7 +39,7 @@ class Dashboard extends BaseDashboard
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,
             OverdueCreditsWidget::class,
-            CreditsDueByTagWidget::class,
+            CreditsDueWidget::class,
             CreditsCollectedByTagWidget::class,
             CashInvoicesWidget::class,
         ];

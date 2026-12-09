@@ -3,7 +3,7 @@
 namespace Tests\Unit\Credits;
 
 use App\Filament\Admin\Widgets\CreditsCollectedByTagWidget;
-use App\Filament\Admin\Widgets\CreditsDueByTagWidget;
+use App\Filament\Admin\Widgets\CreditsDueWidget;
 use App\Models\Credit;
 use App\Models\Customer;
 use App\Models\Inflow;
@@ -294,7 +294,7 @@ class CreditsMonthSummaryTest extends TestCase
 
         $filtros = ['pageFilters' => ['startDate' => '2026-10-01', 'endDate' => '2026-10-31']];
 
-        Livewire::test(CreditsDueByTagWidget::class, $filtros)
+        Livewire::test(CreditsDueWidget::class, $filtros)
             ->assertOk()
             // El título traducido, no el nombre de la clase.
             ->assertSee(__('ui.widgets.credits_due_by_tag'))
@@ -309,7 +309,7 @@ class CreditsMonthSummaryTest extends TestCase
 
     public function test_los_widgets_se_renderizan_sin_filtros(): void
     {
-        Livewire::test(CreditsDueByTagWidget::class)->assertOk();
+        Livewire::test(CreditsDueWidget::class)->assertOk();
         Livewire::test(CreditsCollectedByTagWidget::class)->assertOk();
     }
 }
