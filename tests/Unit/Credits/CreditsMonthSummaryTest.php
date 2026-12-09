@@ -170,6 +170,34 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(750.0, $fila['amount']);
     }
 
+    public function test_los_creditos_de_empresas_entran_aunque_no_haya_caja(): void
+    {
+        // Una empresa que paga por transferencia: el pago está en el crédito pero la
+        // caja del mes no tiene el ingreso.
+        $empresa = Customer::factory()->create(['full_name' => 'Empresa Pagadora S.A de C.V']);
+        $empresa->attachTag(Tag::findOrCreate('Empresa', 'customer'));
+
+        $credito = Credit::factory()->create([
+            'customer_id' => $empresa->id,
+            'status' => 'active',
+        ]);
+        $credito->forceFill(['huella' => null])->saveQuietly();
+
+        $credito->paymentHistories()->create([
+            'amount' => 300,
+            'payment_method' => 'transfer',
+            'payment_date' => '2026-11-23',
+            'previous_balance' => 300,
+            'new_balance' => 0,
+        ]);
+
+        $fila = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-11-01', '2026-11-30'))
+            ->firstWhere('customer', 'Empresa Pagadora S.A de C.V');
+
+        $this->assertNotNull($fila);
+        $this->assertSame(300.0, $fila['amount']);
+    }
+
     public function test_un_pago_sin_ingreso_en_el_rango_no_suma(): void
     {
         // El caso de Claudia: pago de 250 el 30/11 pero sin ingreso de caja en noviembre.

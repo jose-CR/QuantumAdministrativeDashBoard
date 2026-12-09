@@ -27,8 +27,10 @@ final class CreditsMonthSummary
     /**
      * Cobrado en el rango: todos los créditos sellados, con lo que se cobró de cada uno.
      *
-     * Aparecen los créditos con huella que tuvieron cobros en el rango: los que no
-     * cobraron nada no generan fila.
+     * Aparecen los créditos con huella que tuvieron cobros en el rango (los que no
+     * cobraron nada no generan fila) y, además, los créditos de clientes con la
+     * etiqueta «Empresa», que pagan por transferencia y a veces la caja del mes no
+     * tiene el ingreso: en ese caso se toma lo aplicado al crédito.
      *
      * El monto sale de los días en que el crédito registró un pago, pero SOLO si hay un
      * ingreso del cliente cerca de ese día: si en caja entraron 110 y al crédito se
@@ -41,11 +43,28 @@ final class CreditsMonthSummary
     {
         [$desde, $hasta] = $this->range($from, $to);
 
-        // Todos los créditos sellados: son las filas del informe.
+        // Clientes con la etiqueta «Empresa»: sus créditos entran al informe aunque el
+        // pago se haya aplicado sin que la caja del mes tenga el ingreso (pagan por
+        // transferencia y la caja se carga a veces en otro mes).
+        $empresas = DB::table('taggables as g')
+            ->join('tags as t', 't.id', '=', 'g.tag_id')
+            ->where('g.taggable_type', 'like', '%Customer')
+            ->whereRaw("t.name::text like '%Empresa%'")
+            ->pluck('g.taggable_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        // Filas del informe: créditos sellados + créditos de clientes empresa.
         $creditos = DB::table('credits as c')
             ->join('customers as cu', 'cu.id', '=', 'c.customer_id')
-            ->whereNotNull('c.huella')
             ->whereNotIn('c.status', ['cancelled', 'refinanced'])
+            ->where(function ($consulta) use ($empresas): void {
+                $consulta->whereNotNull('c.huella');
+
+                if ($empresas !== []) {
+                    $consulta->orWhereIn('c.customer_id', $empresas);
+                }
+            })
             ->get(['c.id', 'c.customer_id', 'c.huella', 'cu.full_name as customer', 'c.salesperson', 'c.periodicity']);
 
         if ($creditos->isEmpty()) {
@@ -88,7 +107,7 @@ final class CreditsMonthSummary
         )->all();
 
         return $creditos
-            ->map(function ($credito) use ($pagos, $caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta): array {
+            ->map(function ($credito) use ($pagos, $caja, $cuotasPagadas, $etiquetasCliente, $nombresEtiqueta, $empresas): array {
                 $dias = ($pagos[$credito->id] ?? collect())->sortBy('payment_date')->values();
                 $entradas = $caja[$credito->customer_id] ?? collect();
 
@@ -119,8 +138,13 @@ final class CreditsMonthSummary
 
                     // Sin ingreso cerca no se suma nada: si en caja no entró plata ese
                     // mes, el cobro no es de este rango (el pago pudo cargarse antes o la
-                    // caja registrarse después).
+                    // caja registrarse después). La excepción son las empresas: se toma lo
+                    // aplicado al crédito.
                     if ($mejor === null) {
+                        if (in_array((int) $credito->customer_id, $empresas, true)) {
+                            $monto += (float) $dia->monto;
+                        }
+
                         continue;
                     }
 
