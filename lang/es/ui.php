@@ -318,6 +318,8 @@ return [
         'credit_count' => ':count crédito|:count créditos',
         'installment_count' => ':count cuota|:count cuotas',
         'due_empty' => 'No hay créditos sellados con cuotas que venzan en el rango. Si faltan créditos, creales la huella desde la tabla de créditos.',
+        'prima' => 'Prima',
+        'no_customer' => 'Sin cliente',
         'no_seller' => 'Sin vendedor',
         'total' => 'Total',
         'credits_collected_by_tag' => 'Cobrado en el rango, por etiqueta',

@@ -170,6 +170,46 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(750.0, $fila['amount']);
     }
 
+    public function test_las_primas_van_a_su_propio_grupo(): void
+    {
+        $cliente = $this->clienteConCuota('Cliente Con Prima', 80, '2026-10-10', ['Crédito de ventas']);
+        $this->cobro($cliente, 80, '2026-10-05');
+
+        // Prima del mismo cliente y prima de alguien que no tiene crédito.
+        Inflow::factory()->create([
+            'customer_id' => $cliente->id,
+            'amount' => 500,
+            'amount_paid' => 500,
+            'date' => '2026-10-06',
+            'invoice_number' => 'INV-PRIMA-1',
+            'description' => 'PRIMA DE BICIMOTO GFX6',
+        ]);
+
+        $sinCredito = Customer::factory()->create(['full_name' => 'Cliente Solo Prima']);
+        Inflow::factory()->create([
+            'customer_id' => $sinCredito->id,
+            'amount' => 400,
+            'amount_paid' => 400,
+            'date' => '2026-10-07',
+            'invoice_number' => 'INV-PRIMA-2',
+            'description' => 'Prima de bicimoto DE-8',
+        ]);
+
+        $filas = collect(app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31'));
+
+        $primas = $filas->filter(fn (array $fila): bool => $fila['tags'] === [__('ui.widgets.prima')]);
+
+        // Las dos primas, cada una en su propia fila y con la etiqueta Prima.
+        $this->assertCount(2, $primas);
+        $this->assertSame(900.0, (float) $primas->sum('amount'));
+        foreach ($primas as $prima) {
+            $this->assertSame([__('ui.widgets.prima')], $prima['tags']);
+        }
+
+        // El cliente sin crédito igual aparece (no tiene huella).
+        $this->assertSame('', $primas->firstWhere('customer', 'Cliente Solo Prima')['huella']);
+    }
+
     public function test_un_pago_sin_ingreso_en_el_rango_no_suma(): void
     {
         // El caso de Claudia: pago de 250 el 30/11 pero sin ingreso de caja en noviembre.
