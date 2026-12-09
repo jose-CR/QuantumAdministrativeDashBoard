@@ -117,15 +117,14 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(300.0, $filas->firstWhere('is_total', true)['amount']);
     }
 
-    public function test_la_cobranza_cuenta_solo_los_pagos_de_cuota(): void
+    public function test_la_cobranza_por_credito_recorre_cada_ingreso_del_cliente(): void
     {
         $conCredito = $this->clienteConCuota('Cliente Con Crédito', 100, '2026-10-10', ['Crédito de ventas']);
 
         $this->cobro($conCredito, 60, '2026-10-05');
         $this->cobro($conCredito, 500, '2026-09-30'); // fuera del rango
 
-        // Un ingreso que NO es pago de cuota (venta de contado del mismo cliente):
-        // antes se sumaba a la cobranza y no debe.
+        // Otro ingreso del mismo cliente, del rango: cuenta tal cual entró.
         Inflow::factory()->create([
             'customer_id' => $conCredito->id,
             'amount' => 540,
@@ -134,17 +133,15 @@ class CreditsMonthSummaryTest extends TestCase
             'invoice_number' => 'INV-CONTADO',
         ]);
 
-        $filas = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
-            ->keyBy('tag');
+        $fila = app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31')[0];
 
-        $this->assertSame(60.0, $filas['Crédito de ventas']['amount']);
-        $this->assertSame(60.0, $filas->firstWhere('is_total', true)['amount']);
+        $this->assertSame(600.0, $fila['amount']);
+        $this->assertSame(2, $fila['payments']);
     }
 
-    public function test_un_ingreso_de_venta_y_un_pago_de_cuota_no_se_suman_juntos(): void
+    public function test_todos_los_ingresos_del_cliente_aparecen_juntos(): void
     {
-        // El caso reportado: el cliente entró 540 (otra cosa) y 80 (cuota) y el
-        // informe mostraba 620.
+        // Lo que pidió el taller: ingreso por ingreso, con el monto que entró.
         $cliente = $this->clienteConCuota('Cliente Dos Entradas', 80, '2026-10-20', ['Crédito de ventas']);
 
         Inflow::factory()->create([
@@ -157,11 +154,10 @@ class CreditsMonthSummaryTest extends TestCase
 
         $this->cobro($cliente, 80, '2026-10-06');
 
-        $fila = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
-            ->firstWhere('tag', 'Crédito de ventas');
+        $fila = app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31')[0];
 
-        $this->assertSame(80.0, $fila['amount']);
-        $this->assertSame([['name' => 'Cliente Dos Entradas', 'amount' => 80.0]], $fila['customers']);
+        $this->assertSame(620.0, $fila['amount']);
+        $this->assertSame([$cliente->full_name], [$fila['customer']]);
     }
 
     public function test_si_en_caja_entro_mas_de_lo_aplicado_el_informe_muestra_la_caja(): void
@@ -177,25 +173,19 @@ class CreditsMonthSummaryTest extends TestCase
         $this->assertSame(110.0, $fila['amount']);
     }
 
-    public function test_un_ingreso_que_no_es_cobro_del_credito_no_entra(): void
+    public function test_un_cliente_sin_credito_no_entra_a_la_cobranza(): void
     {
-        // Ingreso de otro día, sin tipo de cobro de crédito: no es cobranza.
-        $cliente = $this->clienteConCuota('Cliente Arrendamiento', 90, '2026-10-20', ['Créditos Cancelados']);
-
-        $this->cobro($cliente, 90, '2026-10-12');
+        $sinCredito = Customer::factory()->create(['full_name' => 'Solo Contado']);
 
         Inflow::factory()->create([
-            'customer_id' => $cliente->id,
+            'customer_id' => $sinCredito->id,
             'amount' => 540,
             'amount_paid' => 540,
-            'date' => '2026-10-25',
-            'invoice_number' => 'INV-ARRENDAMIENTO',
+            'date' => '2026-10-06',
+            'invoice_number' => 'INV-SIN-CREDITO',
         ]);
 
-        $fila = collect(app(CreditsMonthSummary::class)->collected('2026-10-01', '2026-10-31'))
-            ->firstWhere('tag', 'Créditos Cancelados');
-
-        $this->assertSame(90.0, $fila['amount']);
+        $this->assertSame([], app(CreditsMonthSummary::class)->collectedByCredit('2026-10-01', '2026-10-31'));
     }
 
     public function test_un_ingreso_marcado_como_credito_cuenta_aunque_el_pago_sea_otro_dia(): void
