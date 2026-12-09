@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Administration\Employees\Schemas;
 
 use App\Models\Employee;
+use App\Support\DocumentHelper;
 use App\Support\JobTitles;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -10,6 +11,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 class EmployeeForm
@@ -33,6 +35,10 @@ class EmployeeForm
 
                         Select::make('document_type')
                             ->label(__('resources.employees.fields.document_type'))
+                            // Cambiar el tipo cambia la máscara del número: se limpia,
+                            // igual que en el formulario de clientes.
+                            ->live()
+                            ->afterStateUpdated(fn (Set $set) => $set('document_number', null))
                             ->options(collect(Employee::DOCUMENT_TYPES)
                                 ->mapWithKeys(fn (string $type): array => [
                                     $type => __('resources.employees.document_types.' . strtolower(str_replace(' ', '_', $type))),
@@ -41,6 +47,9 @@ class EmployeeForm
 
                         TextInput::make('document_number')
                             ->label(__('resources.employees.fields.document_number'))
+                            // La misma máscara que en clientes: DUI 00000000-0,
+                            // NIT 0000-000000-000-0; pasaporte y carné van libres.
+                            ->mask(fn (Get $get) => DocumentHelper::mask($get('document_type')))
                             ->maxLength(50)
                             ->unique(ignoreRecord: true),
 
@@ -79,6 +88,7 @@ class EmployeeForm
                         TextInput::make('phone')
                             ->label(__('resources.employees.fields.phone'))
                             ->tel()
+                            ->mask(fn () => DocumentHelper::mask('PHONE'))
                             ->maxLength(25),
 
                         TextInput::make('email')

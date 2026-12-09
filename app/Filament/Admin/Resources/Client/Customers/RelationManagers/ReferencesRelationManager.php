@@ -59,6 +59,7 @@ class ReferencesRelationManager extends RelationManager
                     ->maxLength(255),
 
                 TextInput::make('phone')
+                    ->mask(fn () => \App\Support\DocumentHelper::mask('PHONE'))
                     ->label(__('resources.clients.fields.phone'))
                     ->tel()
                     ->required()

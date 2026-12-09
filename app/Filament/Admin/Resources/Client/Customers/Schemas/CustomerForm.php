@@ -95,7 +95,9 @@ class CustomerForm
                                             ->mask(fn () => DocumentHelper::mask('PHONE')),
 
                                         TextInput::make('nrc')
-                                            ->label(__('resources.clients.fields.enterprise.nrc')),
+                                            ->label(__('resources.clients.fields.enterprise.nrc'))
+                                            // Formato de Hacienda: 123456-7.
+                                            ->mask(fn () => DocumentHelper::mask('NRC')),
 
                                         // Actividad económica
                                         Select::make('economic_activity')
