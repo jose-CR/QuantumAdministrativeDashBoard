@@ -92,6 +92,17 @@ class OutflowFiltersTest extends TestCase
             ->assertCanNotSeeTableRecords([$sinEtiqueta]);
     }
 
+    public function test_la_tabla_resume_el_total_de_egresos(): void
+    {
+        // Rango a futuro: los datos del taller no entran y el resumen es determinista.
+        $this->egreso(['invoice_date' => '2030-01-10', 'amount' => 150.50]);
+        $this->egreso(['invoice_date' => '2030-01-11', 'amount' => 349.50]);
+
+        Livewire::test(ListOutflows::class)
+            ->filterTable('rango', ['desde' => '2030-01-01', 'hasta' => '2030-01-31'])
+            ->assertSee('500');
+    }
+
     public function test_calidad_sin_factura_adjunta(): void
     {
         $conAdjunto = $this->egreso();

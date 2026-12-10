@@ -17,6 +17,7 @@ use App\Filament\Concerns\MonthFilter;
 use App\Models\Tag;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
+use Filament\Tables\Columns\Summarizers\Sum;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
@@ -51,11 +52,14 @@ class OutflowsTable
                     ->searchable(),
 
                 TextColumn::make('quantity')
-                    ->label(__('resources.flow.outflow.quantity')),
+                    ->label(__('resources.flow.outflow.quantity'))
+                    ->summarize(Sum::make()->label(__('ui.tables.items'))),
 
                 TextColumn::make('amount')
                     ->money('usd')
-                    ->label(__('resources.flow.outflow.amount')),
+                    ->label(__('resources.flow.outflow.amount'))
+                    // En Egresos el resumen es lo que se gastó: no hay «Cobrado».
+                    ->summarize(Sum::make()->label(__('resources.flow.outflow.amount'))->money('usd')),
 
                 TextColumn::make('source')->label(__('resources.flow.outflow.source')),
 
