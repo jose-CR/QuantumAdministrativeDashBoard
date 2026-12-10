@@ -339,6 +339,17 @@ return [
         'no_attachments' => 'Sin adjuntos',
         'date_range' => 'Rango de fechas',
         'partials_without_payment' => 'Parciales sin cobro registrado',
+        'from' => 'Desde',
+        'to' => 'Hasta',
+        'amount_range' => 'Monto',
+        'amount_from' => 'Monto desde',
+        'amount_to' => 'Monto hasta',
+        'data_quality' => 'Calidad de la carga',
+        'quality_no_attachment' => 'Sin factura adjunta',
+        'quality_no_items' => 'Sin artículos',
+        'quality_no_document_type' => 'Sin tipo de documento',
+        'quality_no_area' => 'Sin área',
+        'quality_bad_date' => 'Con fecha inválida',
     ],
 
     'images' => [

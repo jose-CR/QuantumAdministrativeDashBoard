@@ -339,6 +339,17 @@ return [
         'no_attachments' => 'No attachments',
         'date_range' => 'Date range',
         'partials_without_payment' => 'Partials with no payment recorded',
+        'from' => 'From',
+        'to' => 'To',
+        'amount_range' => 'Amount',
+        'amount_from' => 'Amount from',
+        'amount_to' => 'Amount to',
+        'data_quality' => 'Data quality',
+        'quality_no_attachment' => 'No invoice attached',
+        'quality_no_items' => 'No items',
+        'quality_no_document_type' => 'No document type',
+        'quality_no_area' => 'No area',
+        'quality_bad_date' => 'Invalid date',
     ],
 
     'images' => [
