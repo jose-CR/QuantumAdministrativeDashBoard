@@ -96,9 +96,9 @@ class OutflowFiltersTest extends TestCase
     {
         $conAdjunto = $this->egreso();
 
-        Attachment::query()->create([
-            'attachable_type' => Outflow::class,
-            'attachable_id' => $conAdjunto->id,
+        // Por la relación: `attachable_type/_id` no están en $fillable, así que un
+        // create() suelto los ignora y el adjunto queda sin dueño.
+        $conAdjunto->attachments()->create([
             'original_name' => 'factura.pdf',
             'path' => 'outflows/factura.pdf',
             'mime_type' => 'application/pdf',
