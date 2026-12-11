@@ -47,11 +47,16 @@ final class Alert
 
     /**
      * Traduce la excepción del servicio a la pantalla que corresponda.
+     *
+     * Los servicios hablan de campos «pelados» (`installment_amount`), pero el
+     * formulario de Filament los guarda bajo `data.`. Si se manda la clave sin
+     * ese prefijo, Filament no la reconoce, no pinta el mensaje en ningún campo
+     * y el guardado se queda mudo: el usuario pulsa Guardar y no pasa nada.
      */
     public static function fromRule(BusinessRuleException $error, ?string $titulo = null): never
     {
         if ($error->campo !== null) {
-            self::field($error->campo, $error->getMessage());
+            self::field('data.'.$error->campo, $error->getMessage());
         }
 
         self::stop($error->getMessage(), $titulo);
