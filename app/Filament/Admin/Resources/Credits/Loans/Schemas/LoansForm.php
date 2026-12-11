@@ -459,9 +459,19 @@ class LoansForm
                                     ])
                                     ->columns(3)
                                     ->required()
-                                    ->minItems(1)
-                                    ->columnSpanFull()
-                                    ->live(),
+                                    /*
+                                     * Sin `minItems(1)` ni `live()` en el repetidor.
+                                     *
+                                     * Con `relationship('items')` y el crédito recién creado
+                                     * (sin bienes), `minItems(1)` obligaba a pintar un ítem
+                                     * cuyo esquema todavía no existe, y Filament reventaba al
+                                     * pedirle el estado: «Call to a member function
+                                     * getStateSnapshot() on null». El campo es `required()`,
+                                     * así que igual no se puede guardar sin un bien; los
+                                     * selects de adentro siguen en vivo y recalculan el monto.
+                                     */
+                                    ->defaultItems(0)
+                                    ->columnSpanFull(),
                                 /*
                                  * MONTO INICIAL
                                  */
