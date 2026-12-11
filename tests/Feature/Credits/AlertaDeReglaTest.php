@@ -46,6 +46,14 @@ class AlertaDeReglaTest extends TestCase
             'status' => 'active',
         ]);
 
+        $articulo = Article::factory()->create(['cash_price' => 4500]);
+        $credito->items()->create([
+            'item_type' => Article::class,
+            'item_id' => $articulo->id,
+            'quantity' => 1,
+            'price' => 4500,
+        ]);
+
         Livewire::test(EditLoans::class, ['record' => $credito->getRouteKey()])
             ->fillForm(['down_payment' => 1000])
             ->call('save')
