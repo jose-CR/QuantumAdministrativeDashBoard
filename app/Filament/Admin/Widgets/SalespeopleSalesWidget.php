@@ -5,23 +5,25 @@ namespace App\Filament\Admin\Widgets;
 use App\Filament\Admin\Resources\Administration\Inflows\InflowResource;
 use App\Filament\Concerns\ChecksPanelPermission;
 use App\Models\Employee;
+use App\Models\EmployeeSetting;
 use App\Models\Inflow;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\TableWidget;
-use Illuminate\Support\Collection;
 
 /**
  * Vendido por vendedor en el rango.
  *
- * Suma los ingresos que cada vendedor tiene anotados (`inflows.salesperson`)
- * y los lista de mayor a menor. Solo los vendedores con código VEN-001 y
- * VEN-002 (Francisco Salvador Funes Facundo y Roberto Antonio Campos Osorio)
- * llevan el nombre como enlace al detalle de sus ingresos en el listado de
- * Inflows, filtrado por ese vendedor y por el mismo rango de fechas.
+ * Lista solo a los empleados ACTIVOS con código de vendedor (prefijo VEN-):
+ * suma los ingresos que cada uno tiene anotados (`inflows.salesperson`) y los
+ * ordena de mayor a menor. Lo que esté a nombre de alguien sin ese código
+ * (o inactivo) no entra.
  *
- * Esos dos aparecen siempre en la lista, aunque en el rango no hayan vendido.
+ * Solo los vendedores con código VEN-001 y VEN-002 (Francisco Salvador Funes
+ * Facundo y Roberto Antonio Campos Osorio) llevan el nombre como enlace al
+ * detalle de sus ingresos en el listado de Inflows, filtrado por ese vendedor
+ * y por el mismo rango de fechas.
  */
 class SalespeopleSalesWidget extends TableWidget
 {
@@ -71,43 +73,32 @@ class SalespeopleSalesWidget extends TableWidget
         $desde = ($this->pageFilters ?? [])['startDate'] ?? null;
         $hasta = ($this->pageFilters ?? [])['endDate'] ?? null;
 
-        $porNombre = Inflow::query()
-            ->selectRaw("coalesce(nullif(trim(salesperson), ''), ?) as vendedor, count(*) as ingresos, sum(amount) as vendido", [__('ui.widgets.no_salesperson')])
+        $vendedores = Employee::query()
+            ->where('status', Employee::STATUS_ACTIVE)
+            ->where('code', 'like', EmployeeSetting::salespersonPrefix() . '%')
+            ->orderBy('name')
+            ->get(['code', 'name']);
+
+        $totales = Inflow::query()
+            ->selectRaw('lower(trim(salesperson)) as clave, count(*) as ingresos, sum(amount) as vendido')
             ->when($desde, fn ($query, string $date) => $query->whereDate('date', '>=', $date))
             ->when($hasta, fn ($query, string $date) => $query->whereDate('date', '<=', $date))
             ->groupByRaw('1')
             ->get()
-            ->keyBy('vendedor');
-
-        // Los dos vendedores con detalle salen siempre, aunque no tengan ingresos en el rango.
-        $vinculados = Employee::query()
-            ->whereIn('code', self::LINKED_CODES)
-            ->pluck('name', 'code');
-
-        $conCodigo = [];
-
-        foreach ($vinculados as $codigo => $nombre) {
-            $conCodigo[$nombre] = $codigo;
-        }
-
-        $nombres = collect($porNombre->keys())
-            ->merge(array_values($vinculados->all()))
-            ->unique()
-            ->values();
+            ->keyBy('clave');
 
         $filas = [];
 
-        foreach ($nombres as $nombre) {
-            $fila = $porNombre->get($nombre);
-            $vinculado = isset($conCodigo[$nombre]);
+        foreach ($vendedores as $vendedor) {
+            $fila = $totales->get(mb_strtolower(trim($vendedor->name)));
 
-            $clave = $vinculado ? $conCodigo[$nombre] : 's-' . md5($nombre);
-
-            $filas[$clave] = [
-                'nombre' => $nombre,
+            $filas[$vendedor->code] = [
+                'nombre' => $vendedor->name,
                 'ingresos' => (int) ($fila->ingresos ?? 0),
                 'vendido' => round((float) ($fila->vendido ?? 0), 2),
-                'url' => $vinculado ? $this->urlDetalle($nombre, $desde, $hasta) : null,
+                'url' => in_array($vendedor->code, self::LINKED_CODES, true)
+                    ? $this->urlDetalle($vendedor->name, $desde, $hasta)
+                    : null,
             ];
         }
 

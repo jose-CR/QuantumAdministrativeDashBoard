@@ -10,18 +10,19 @@ use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
- * Vendido por vendedor: suma los ingresos del rango por vendedor y solo
- * Francisco (VEN-001) y Roberto (VEN-002) llevan enlace al detalle.
+ * Vendido por vendedor: solo empleados ACTIVOS con código VEN (prefijo de
+ * vendedor), con la suma de los ingresos del rango anotados a su nombre.
+ * Únicamente Francisco (VEN-001) y Roberto (VEN-002) llevan enlace al detalle.
  */
 class SalespeopleSalesWidgetTest extends TestCase
 {
     use DatabaseTransactions;
 
-    private function vendedor(string $codigo, string $nombre): Employee
+    private function vendedor(string $codigo, string $nombre, string $estado = Employee::STATUS_ACTIVE): Employee
     {
         return Employee::query()->firstOrCreate(
             ['code' => $codigo],
-            ['name' => $nombre, 'job_title' => 'vendedor', 'status' => Employee::STATUS_ACTIVE],
+            ['name' => $nombre, 'job_title' => 'vendedor', 'status' => $estado],
         );
     }
 
@@ -41,18 +42,19 @@ class SalespeopleSalesWidgetTest extends TestCase
 
         $francisco = $this->vendedor('VEN-001', 'Francisco Salvador Funes Facundo');
         $roberto = $this->vendedor('VEN-002', 'Roberto Antonio Campos Osorio');
+        $quantum = $this->vendedor('VEN-0001', 'Quantum');
 
         $this->ingreso($francisco->name, 300);
         $this->ingreso($francisco->name, 150);
         $this->ingreso($roberto->name, 500);
-        $this->ingreso('Quantum', 1000);
+        $this->ingreso($quantum->name, 1000);
 
         $componente = Livewire::test(SalespeopleSalesWidget::class)
             ->assertOk()
             ->assertSee('Vendido por vendedor')
             ->assertSee($francisco->name)
             ->assertSee($roberto->name)
-            ->assertSee('Quantum');
+            ->assertSee($quantum->name);
 
         $html = $componente->html();
 
@@ -77,17 +79,25 @@ class SalespeopleSalesWidgetTest extends TestCase
         $this->assertStringContainsString('500', $html);
     }
 
-    public function test_los_dos_vendedores_salen_aunque_no_vendan_en_el_rango(): void
+    public function test_solo_vendedores_activos_con_codigo_ven(): void
     {
         $this->actingAs($this->admin());
         filament()->setCurrentPanel(filament()->getPanel('admin'));
 
         $francisco = $this->vendedor('VEN-001', 'Francisco Salvador Funes Facundo');
         $roberto = $this->vendedor('VEN-002', 'Roberto Antonio Campos Osorio');
+        $inactivo = $this->vendedor('VEN-0004', 'Roque Inactivo', Employee::STATUS_INACTIVE);
+
+        $this->ingreso($francisco->name, 100, '2026-11-10');
+        $this->ingreso($roberto->name, 50, '2026-11-10');
+        $this->ingreso($inactivo->name, 700, '2026-11-10');
+        $this->ingreso('Sin codigo', 900, '2026-11-10');
 
         Livewire::test(SalespeopleSalesWidget::class, ['pageFilters' => ['startDate' => '2026-11-01', 'endDate' => '2026-11-30']])
             ->assertOk()
             ->assertSee($francisco->name)
-            ->assertSee($roberto->name);
+            ->assertSee($roberto->name)
+            ->assertDontSee($inactivo->name)
+            ->assertDontSee('Sin codigo');
     }
 }

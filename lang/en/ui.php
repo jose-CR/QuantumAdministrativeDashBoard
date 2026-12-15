@@ -270,7 +270,7 @@ return [
         'outflows_desc' => 'Expenses and purchases',
         'balance' => 'Balance',
         'salespeople_sales' => 'Sold by salesperson',
-        'salespeople_sales_help' => 'Income in the range recorded for each salesperson. Only codes VEN-001 and VEN-002 open the detail in Inflows.',
+        'salespeople_sales_help' => 'Active salespeople with a VEN code: income in the range recorded under their name. Only codes VEN-001 and VEN-002 open the detail in Inflows.',
         'salesperson' => 'Salesperson',
         'inflow_count' => 'Inflows',
         'sold' => 'Sold',
