@@ -8,6 +8,7 @@ use App\Filament\Admin\pages\DataTransfer;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
 use App\Filament\Admin\Widgets\CashFlowIncomesWidget;
 use App\Filament\Admin\Widgets\CashFlowOutflowsWidget;
+use App\Filament\Admin\Widgets\OutflowsByAreaWidget;
 use App\Filament\Admin\Widgets\SalespeopleSalesWidget;
 use App\Filament\Admin\Widgets\CashInvoicesWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedWidget;
@@ -38,6 +39,7 @@ class PanelPermissionsTest extends TestCase
             CashFlowIncomesWidget::class,
             SalespeopleSalesWidget::class,
             CashFlowOutflowsWidget::class,
+            OutflowsByAreaWidget::class,
             CreditsStatsWidget::class,
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,

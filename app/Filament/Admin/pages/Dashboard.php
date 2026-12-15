@@ -10,6 +10,7 @@ use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
 use App\Filament\Admin\Widgets\CashFlowIncomesWidget;
 use App\Filament\Admin\Widgets\CashFlowOutflowsWidget;
+use App\Filament\Admin\Widgets\OutflowsByAreaWidget;
 use App\Filament\Admin\Widgets\SalespeopleSalesWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
@@ -39,6 +40,7 @@ class Dashboard extends BaseDashboard
             CashFlowIncomesWidget::class,
             SalespeopleSalesWidget::class,
             CashFlowOutflowsWidget::class,
+            OutflowsByAreaWidget::class,
             CreditsStatsWidget::class,
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,

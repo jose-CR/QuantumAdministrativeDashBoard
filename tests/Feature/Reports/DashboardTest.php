@@ -6,6 +6,7 @@ use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
 use App\Filament\Admin\Widgets\CashFlowIncomesWidget;
 use App\Filament\Admin\Widgets\CashFlowOutflowsWidget;
+use App\Filament\Admin\Widgets\OutflowsByAreaWidget;
 use App\Filament\Admin\Widgets\SalespeopleSalesWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
@@ -41,6 +42,7 @@ class DashboardTest extends TestCase
             CashFlowIncomesWidget::class,
             SalespeopleSalesWidget::class,
             CashFlowOutflowsWidget::class,
+            OutflowsByAreaWidget::class,
             CreditsStatsWidget::class,
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,
@@ -74,6 +76,10 @@ class DashboardTest extends TestCase
         Livewire::test(SalespeopleSalesWidget::class)
             ->assertOk()
             ->assertSee('Vendido por vendedor');
+
+        Livewire::test(OutflowsByAreaWidget::class)
+            ->assertOk()
+            ->assertSee('Egresos por área');
     }
 
     public function test_los_widgets_funcionan_sin_filtros_de_fecha(): void
@@ -82,6 +88,7 @@ class DashboardTest extends TestCase
         Livewire::test(CashFlowIncomesWidget::class)->assertOk();
         Livewire::test(CashFlowOutflowsWidget::class)->assertOk();
         Livewire::test(SalespeopleSalesWidget::class)->assertOk();
+        Livewire::test(OutflowsByAreaWidget::class)->assertOk();
         Livewire::test(CreditsStatsWidget::class)->assertOk();
         Livewire::test(CustomersStatsWidget::class)->assertOk();
         Livewire::test(ArticlesStatsWidget::class)->assertOk();
