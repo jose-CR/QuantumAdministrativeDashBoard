@@ -34,6 +34,9 @@ class Article extends Model
         'year',  // año (solo tiene sentido en vehículos)
         'cash_price', // precio de lista
         'stock', // existencias cuando el artículo no maneja series
+        'location_letter', // letra del pasillo/sector en bodega
+        'location', // estante o posición exacta dentro de la letra
+        'min_stock', // por debajo se marca para reponer
         'description',
     ];
 
@@ -53,6 +56,7 @@ class Article extends Model
             'year' => 'integer',
             'cash_price' => 'decimal:2',
             'stock' => 'integer',
+            'min_stock' => 'integer',
         ];
     }
 
@@ -63,6 +67,12 @@ class Article extends Model
         static::saving(function (Article $article) {
             if (blank($article->name)) {
                 $article->name = $article->composeName();
+            }
+
+            // Los repuestos (por cantidad) llevan código automático si no se les
+            // da uno: REP-0001, REP-0002… Un vehículo serializado no lo necesita.
+            if ($article->tracking === self::TRACKING_NONE && blank($article->sku)) {
+                $article->sku = static::generateSku();
             }
         });
 
@@ -165,6 +175,33 @@ class Article extends Model
     public function scopeSerialTracked(Builder $query): Builder
     {
         return $query->where('tracking', self::TRACKING_SERIAL);
+    }
+
+    /**
+     * ¿El stock bajó del mínimo de reposición?
+     */
+    public function isLowStock(): bool
+    {
+        return $this->usesStock()
+            && (int) $this->min_stock > 0
+            && (int) $this->stock <= (int) $this->min_stock;
+    }
+
+    /**
+     * Siguiente código de repuesto: se toma el mayor número usado y se suma uno,
+     * sin huecos que importar (REP-0001, REP-0002…).
+     */
+    protected static function generateSku(): string
+    {
+        $numero = (int) static::query()
+            ->where('tracking', self::TRACKING_NONE)
+            ->where('sku', 'like', 'REP-%')
+            ->pluck('sku')
+            ->map(fn (string $sku): int => (int) substr($sku, strlen('REP-')))
+            ->filter()
+            ->max();
+
+        return 'REP-' . str_pad((string) ($numero + 1), 4, '0', STR_PAD_LEFT);
     }
 
     public function category()

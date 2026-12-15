@@ -55,6 +55,12 @@ return [
             'singular' => 'Article',
             'plural' => 'Articles', 
         ],
+
+        'part_consumption' => [
+            'navigation' => 'Part exits',
+            'singular' => 'Part exit',
+            'plural' => 'Part exits',
+        ],
     ],
 
     'credits' => [

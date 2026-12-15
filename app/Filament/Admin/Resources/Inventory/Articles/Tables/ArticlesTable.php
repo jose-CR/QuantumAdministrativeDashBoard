@@ -83,7 +83,25 @@ class ArticlesTable
                 TextColumn::make('stock')
                     ->label(__('resources.inventory.article.stock'))
                     ->alignCenter()
-                    ->sortable(),
+                    ->sortable()
+                    // Rojo cuando baja del mínimo de reposición.
+                    ->color(fn (Article $record): ?string => $record->isLowStock() ? 'danger' : null),
+
+                // Dónde está la pieza en bodega (repuestos por cantidad).
+                TextColumn::make('location_letter')
+                    ->label(__('resources.inventory.article.location_letter'))
+                    ->placeholder('—')
+                    ->toggleable(),
+
+                TextColumn::make('location')
+                    ->label(__('resources.inventory.article.location'))
+                    ->placeholder('—')
+                    ->toggleable(isToggledHiddenByDefault: true),
+
+                TextColumn::make('min_stock')
+                    ->label(__('resources.inventory.article.min_stock'))
+                    ->alignCenter()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('created_at')
                     ->label(__('resources.inventory.article.created_at'))

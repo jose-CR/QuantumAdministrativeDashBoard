@@ -11,6 +11,8 @@ use App\Filament\Admin\Resources\Inventory\Articles\Pages\ListArticles;
 use App\Filament\Admin\Resources\Inventory\Categories\Pages\CreateCategories;
 use App\Filament\Admin\Resources\Inventory\Categories\Pages\EditCategories;
 use App\Filament\Admin\Resources\Inventory\Categories\Pages\ListCategories;
+use App\Filament\Admin\Resources\Inventory\PartConsumptions\Pages\CreatePartConsumption;
+use App\Filament\Admin\Resources\Inventory\PartConsumptions\Pages\ListPartConsumptions;
 use App\Models\Article;
 use App\Models\ArticleUnit;
 use App\Models\Category;
@@ -51,6 +53,8 @@ class InventoryPanelTest extends TestCase
             CreateArticle::class,
             ListArticleUnits::class,
             CreateArticleUnit::class,
+            ListPartConsumptions::class,
+            CreatePartConsumption::class,
         ] as $page) {
             Livewire::test($page)->assertOk();
         }

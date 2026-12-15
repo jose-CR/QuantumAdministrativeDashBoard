@@ -472,6 +472,7 @@ return [
         'amount_positive' => 'The amount must be greater than zero.',
         'paid_not_negative' => 'The collected amount cannot be negative.',
         'paid_over_amount' => 'The collected amount cannot be more than the inflow amount.',
+        'stock_not_enough' => 'Only :available left of :article.',
         'initial_amount_positive' => 'The initial amount must be greater than zero.',
         'down_payment_negative' => 'The down payment cannot be negative.',
         'down_payment_over_initial' => 'The down payment cannot be more than the initial amount.',

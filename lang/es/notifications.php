@@ -121,6 +121,21 @@ return [
                 'bulk' => 'Estos artículos tienen unidades usadas en créditos: :names. No se eliminó ninguno.',
             ],
         ],
+
+        'part_consumption' => [
+            'create' => [
+                'title' => 'Salida de repuesto registrada',
+                'body' => 'El stock del repuesto fue descontado.',
+            ],
+            'update' => [
+                'title' => 'Salida de repuesto actualizada',
+                'body' => 'El stock se ajustó según el cambio.',
+            ],
+            'delete' => [
+                'title' => 'Salida de repuesto eliminada',
+                'body' => 'El stock del repuesto fue devuelto.',
+            ],
+        ],
     ],
 
     'clients' => [

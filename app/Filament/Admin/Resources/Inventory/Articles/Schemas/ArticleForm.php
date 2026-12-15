@@ -99,6 +99,30 @@ class ArticleForm
                     ->visible(fn (Get $get): bool => $get('tracking') === Article::TRACKING_NONE)
                     ->helperText(__('resources.inventory.article.stock_help')),
 
+                // Ubicación física: solo tiene sentido para lo que se guarda por
+                // cantidad (un vehículo con VIN no vive en un estante de bodega).
+                TextInput::make('location_letter')
+                    ->label(__('resources.inventory.article.location_letter'))
+                    ->maxLength(8)
+                    ->placeholder('A')
+                    ->visible(fn (Get $get): bool => $get('tracking') === Article::TRACKING_NONE)
+                    ->helperText(__('resources.inventory.article.location_letter_help')),
+
+                TextInput::make('location')
+                    ->label(__('resources.inventory.article.location'))
+                    ->maxLength(255)
+                    ->visible(fn (Get $get): bool => $get('tracking') === Article::TRACKING_NONE)
+                    ->helperText(__('resources.inventory.article.location_help')),
+
+                TextInput::make('min_stock')
+                    ->label(__('resources.inventory.article.min_stock'))
+                    ->numeric()
+                    ->integer()
+                    ->minValue(0)
+                    ->default(0)
+                    ->visible(fn (Get $get): bool => $get('tracking') === Article::TRACKING_NONE)
+                    ->helperText(__('resources.inventory.article.min_stock_help')),
+
                 RichEditor::make('description')
                     ->label(__('resources.inventory.article.description'))
                     ->columnSpanFull(),

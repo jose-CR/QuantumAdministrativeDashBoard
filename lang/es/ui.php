@@ -472,6 +472,7 @@ return [
         'amount_positive' => 'El monto tiene que ser mayor que cero.',
         'paid_not_negative' => 'Lo cobrado no puede ser negativo.',
         'paid_over_amount' => 'Lo cobrado no puede superar el monto de la entrada.',
+        'stock_not_enough' => 'Solo quedan :available de :article.',
         'initial_amount_positive' => 'El monto inicial debe ser mayor que cero.',
         'down_payment_negative' => 'El pago inicial no puede ser negativo.',
         'down_payment_over_initial' => 'El pago inicial no puede ser mayor al monto inicial.',

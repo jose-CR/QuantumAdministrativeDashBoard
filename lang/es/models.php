@@ -55,6 +55,12 @@ return [
             'singular' => 'Artículo',
             'plural' => 'Artículos',
         ],
+
+        'part_consumption' => [
+            'navigation' => 'Salidas de repuesto',
+            'singular' => 'Salida de repuesto',
+            'plural' => 'Salidas de repuesto',
+        ],
     ],
 
     'credits' => [

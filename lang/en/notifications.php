@@ -116,6 +116,21 @@ return [
                 'bulk' => 'These articles have units used in credits: :names. None was deleted.',
             ],
         ],
+
+        'part_consumption' => [
+            'create' => [
+                'title' => 'Part exit recorded',
+                'body' => 'The part stock was reduced.',
+            ],
+            'update' => [
+                'title' => 'Part exit updated',
+                'body' => 'The stock was adjusted to the change.',
+            ],
+            'delete' => [
+                'title' => 'Part exit deleted',
+                'body' => 'The part stock was restored.',
+            ],
+        ],
     ],
 
     'clients' => [
