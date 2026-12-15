@@ -344,6 +344,7 @@ return [
     'tables' => [
         'month' => 'Month',
         'all_months' => 'All months',
+        'all_areas' => 'All areas',
         'total' => 'Total',
         'items' => 'Items',
         'no_attachments' => 'No attachments',

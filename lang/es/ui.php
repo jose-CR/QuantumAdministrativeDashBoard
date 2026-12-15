@@ -344,6 +344,7 @@ return [
     'tables' => [
         'month' => 'Mes',
         'all_months' => 'Todos los meses',
+        'all_areas' => 'Todas las áreas',
         'total' => 'Total',
         'items' => 'Artículos',
         'no_attachments' => 'Sin adjuntos',
