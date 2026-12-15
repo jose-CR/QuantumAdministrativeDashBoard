@@ -8,50 +8,51 @@ use App\Models\Outflow;
 use Filament\Widgets\Concerns\InteractsWithPageFilters;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
-use Illuminate\Support\Number;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Number;
 
-class CashFlowStatsWidget extends StatsOverviewWidget
+/**
+ * Flujo de caja — parte de EGRESOS.
+ *
+ * Muestra lo que salió en el rango y el Balance del período (entradas menos
+ * salidas). La parte de ingresos vive en CashFlowIncomesWidget.
+ */
+class CashFlowOutflowsWidget extends StatsOverviewWidget
 {
     use ChecksPanelPermission;
 
     use InteractsWithPageFilters;
 
-    protected static ?int $sort = 1;
+    protected static ?int $sort = 3;
 
     protected ?string $pollingInterval = null;
 
     protected function getHeading(): ?string
     {
-        return __('ui.widgets.cash_flow');
+        return __('ui.widgets.expenses');
     }
 
     protected function getStats(): array
     {
-        $inflows = $this->totalInRange(Inflow::class, 'date');
-        $outflows = $this->totalInRange(Outflow::class, 'invoice_date');
-        $balance = $inflows - $outflows;
+        $entradas = (float) $this->inRange(Inflow::class, 'date');
+        $salidas = (float) $this->inRange(Outflow::class, 'invoice_date');
+        $balance = $entradas - $salidas;
 
         return [
-            Stat::make(__('ui.widgets.inflows'), $this->money($inflows))
-                ->description(__('ui.widgets.inflows_desc'))
-                ->color('success'),
-            Stat::make(__('ui.widgets.outflows'), $this->money($outflows))
-                ->description('Gastos y compras')
+            Stat::make(__('ui.widgets.outflows'), $this->money($salidas))
+                ->description(__('ui.widgets.outflows_desc'))
                 ->color('danger'),
-            Stat::make('Balance', $this->money($balance))
+
+            Stat::make(__('ui.widgets.balance'), $this->money($balance))
                 ->description(__('ui.widgets.balance_desc'))
                 ->color($balance >= 0 ? 'success' : 'danger'),
-            Stat::make(__('ui.widgets.collected'), $this->money($this->totalInRange(Inflow::class, 'date', 'amount_paid')))
-                ->description(__('ui.widgets.collected_desc'))
-                ->color('info'),
-            Stat::make(__('ui.widgets.receivable'), $this->money($inflows - $this->totalInRange(Inflow::class, 'date', 'amount_paid')))
-                ->description(__('ui.widgets.receivable_desc'))
-                ->color('warning'),
         ];
     }
 
-    private function totalInRange(string $model, string $dateColumn, string $sumColumn = 'amount'): float
+    /**
+     * @param  class-string<Inflow|Outflow>  $model
+     */
+    private function inRange(string $model, string $dateColumn, string $sumColumn = 'amount'): float
     {
         return (float) $model::query()
             ->when(

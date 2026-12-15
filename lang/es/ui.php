@@ -265,6 +265,16 @@ return [
 
     'widgets' => [
         'cash_flow' => 'Flujo de caja',
+        'incomes' => 'Ingresos',
+        'expenses' => 'Egresos',
+        'outflows_desc' => 'Gastos y compras',
+        'balance' => 'Balance',
+        'salespeople_sales' => 'Vendido por vendedor',
+        'salespeople_sales_help' => 'Ingresos del rango anotados a cada vendedor. Solo los códigos VEN-001 y VEN-002 abren el detalle en Ingresos.',
+        'salesperson' => 'Vendedor',
+        'inflow_count' => 'Ingresos',
+        'sold' => 'Vendido',
+        'no_salesperson' => 'Sin vendedor',
         'inflows' => 'Entradas',
         'inflows_desc' => 'Dinero que ingresó',
         'outflows' => 'Salidas',

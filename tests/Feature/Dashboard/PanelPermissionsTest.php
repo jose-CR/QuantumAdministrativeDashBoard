@@ -6,7 +6,9 @@ use App\Filament\Admin\pages\Apps;
 use App\Filament\Admin\pages\Dashboard;
 use App\Filament\Admin\pages\DataTransfer;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
-use App\Filament\Admin\Widgets\CashFlowStatsWidget;
+use App\Filament\Admin\Widgets\CashFlowIncomesWidget;
+use App\Filament\Admin\Widgets\CashFlowOutflowsWidget;
+use App\Filament\Admin\Widgets\SalespeopleSalesWidget;
 use App\Filament\Admin\Widgets\CashInvoicesWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
@@ -33,7 +35,9 @@ class PanelPermissionsTest extends TestCase
     private function widgets(): array
     {
         return [
-            CashFlowStatsWidget::class,
+            CashFlowIncomesWidget::class,
+            SalespeopleSalesWidget::class,
+            CashFlowOutflowsWidget::class,
             CreditsStatsWidget::class,
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,
@@ -57,12 +61,12 @@ class PanelPermissionsTest extends TestCase
     public function test_con_un_permiso_se_ve_solo_ese_widget(): void
     {
         $usuario = User::factory()->create();
-        $usuario->givePermissionTo('View:CashFlowStatsWidget');
+        $usuario->givePermissionTo('View:CashFlowIncomesWidget');
         app(PermissionRegistrar::class)->forgetCachedPermissions();
 
         $this->actingAs($usuario->fresh());
 
-        $this->assertTrue(CashFlowStatsWidget::canView());
+        $this->assertTrue(CashFlowIncomesWidget::canView());
         $this->assertFalse(CreditsStatsWidget::canView());
         $this->assertFalse(OverdueCreditsWidget::canView());
     }

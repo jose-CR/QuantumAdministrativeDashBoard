@@ -8,7 +8,9 @@ use Filament\Forms\Components\DatePicker;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Pages\Dashboard\Concerns\HasFiltersForm;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
-use App\Filament\Admin\Widgets\CashFlowStatsWidget;
+use App\Filament\Admin\Widgets\CashFlowIncomesWidget;
+use App\Filament\Admin\Widgets\CashFlowOutflowsWidget;
+use App\Filament\Admin\Widgets\SalespeopleSalesWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
 use App\Filament\Admin\Widgets\CashInvoicesWidget;
@@ -34,7 +36,9 @@ class Dashboard extends BaseDashboard
     public function getWidgets(): array
     {
         return [
-            CashFlowStatsWidget::class,
+            CashFlowIncomesWidget::class,
+            SalespeopleSalesWidget::class,
+            CashFlowOutflowsWidget::class,
             CreditsStatsWidget::class,
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,

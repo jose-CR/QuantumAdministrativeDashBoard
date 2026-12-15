@@ -4,7 +4,9 @@ namespace Tests\Feature\Reports;
 
 use App\Filament\Admin\Pages\Dashboard;
 use App\Filament\Admin\Widgets\ArticlesStatsWidget;
-use App\Filament\Admin\Widgets\CashFlowStatsWidget;
+use App\Filament\Admin\Widgets\CashFlowIncomesWidget;
+use App\Filament\Admin\Widgets\CashFlowOutflowsWidget;
+use App\Filament\Admin\Widgets\SalespeopleSalesWidget;
 use App\Filament\Admin\Widgets\CreditsCollectedWidget;
 use App\Filament\Admin\Widgets\CreditsDueWidget;
 use App\Filament\Admin\Widgets\CreditsStatsWidget;
@@ -36,7 +38,9 @@ class DashboardTest extends TestCase
         $widgets = (new Dashboard)->getWidgets();
 
         foreach ([
-            CashFlowStatsWidget::class,
+            CashFlowIncomesWidget::class,
+            SalespeopleSalesWidget::class,
+            CashFlowOutflowsWidget::class,
             CreditsStatsWidget::class,
             CustomersStatsWidget::class,
             ArticlesStatsWidget::class,
@@ -56,17 +60,28 @@ class DashboardTest extends TestCase
         // responda y cada widget que muestre sus cifras.
         Livewire::test(Dashboard::class)->assertOk();
 
-        Livewire::test(CashFlowStatsWidget::class)
+        Livewire::test(CashFlowIncomesWidget::class)
             ->assertOk()
             ->assertSee('Entradas')
             ->assertSee('Cobrado')
             ->assertSee('Por cobrar');
+
+        Livewire::test(CashFlowOutflowsWidget::class)
+            ->assertOk()
+            ->assertSee('Salidas')
+            ->assertSee('Balance');
+
+        Livewire::test(SalespeopleSalesWidget::class)
+            ->assertOk()
+            ->assertSee('Vendido por vendedor');
     }
 
     public function test_los_widgets_funcionan_sin_filtros_de_fecha(): void
     {
         // Sin filtros, pageFilters es null: los widgets no deben romperse.
-        Livewire::test(CashFlowStatsWidget::class)->assertOk();
+        Livewire::test(CashFlowIncomesWidget::class)->assertOk();
+        Livewire::test(CashFlowOutflowsWidget::class)->assertOk();
+        Livewire::test(SalespeopleSalesWidget::class)->assertOk();
         Livewire::test(CreditsStatsWidget::class)->assertOk();
         Livewire::test(CustomersStatsWidget::class)->assertOk();
         Livewire::test(ArticlesStatsWidget::class)->assertOk();
