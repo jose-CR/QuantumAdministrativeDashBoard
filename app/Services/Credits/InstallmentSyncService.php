@@ -17,23 +17,25 @@ class InstallmentSyncService
         $count     = (int) $credit->installments;
         $financed  = (float) $credit->financed_amount;
 
-        $last = $credit->installments()->orderByDesc('number')->first();
+        // La numeración puede no arrancar en 1 (refinanciamiento): la última
+        // cuota es primera + cantidad − 1, no la «cuota número $count».
+        $end   = $credit->lastInstallmentNumber();
+        $last  = $credit->installments()->orderByDesc('number')->first();
 
         if (! $last) {
-            app(InstallmentGeneratorService
-            ::class)->generate($credit);
+            app(InstallmentGeneratorService::class)->generate($credit);
             $this->refreshTotals($credit);
             return;
         }
 
-        if ($count < $last->number) {
+        if ($end < $last->number) {
             // Ya hay cuotas con ese número: bajar la cantidad dejaría cuotas huérfanas.
             throw BusinessRuleException::field('installments', __('ui.validation.installments_cannot_reduce'));
         }
 
         // 1. Cuotas faltantes: la fecha sale del día de pago pactado, igual que al
         // generar el crédito (no del vencimiento de la anterior).
-        for ($n = $last->number + 1; $n <= $count; $n++) {
+        for ($n = $last->number + 1; $n <= $end; $n++) {
             Installment::create([
                 'credit_id'         => $credit->id,
                 'number'            => $n,
@@ -47,15 +49,15 @@ class InstallmentSyncService
         // 2. Monto nuevo en las cuotas no pagadas anteriores a la última
         $credit->installments()
             ->whereIn('status', self::EDITABLE)
-            ->where('number', '<', $count)
+            ->where('number', '<', $end)
             ->where('amount', '!=', $newAmount)
             ->get()
             ->each(fn (Installment $i) => $this->setAmount($i, $newAmount));
 
         // 3. La última absorbe la diferencia si las cuotas no cubren lo financiado
-        $others     = (float) $credit->installments()->where('number', '<', $count)->sum('amount');
+        $others     = (float) $credit->installments()->where('number', '<', $end)->sum('amount');
         $lastAmount = round(max($newAmount, $financed - $others), 2);
-        $final      = $credit->installments()->where('number', $count)->first();
+        $final      = $credit->installments()->where('number', $end)->first();
 
         if ($final
             && in_array($final->status, self::EDITABLE)

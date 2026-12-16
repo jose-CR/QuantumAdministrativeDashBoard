@@ -23,16 +23,18 @@ class InstallmentGeneratorService
         $amount = (float) $credit->installment_amount;
         $count = (int) $credit->installments;
         $lastAmount = round((float) $credit->total_amount - ($count - 1) * $amount, 2);
+        $first = $credit->firstInstallmentNumber();
 
         for ($i = 1; $i <= $count; $i++) {
             $current = $i === $count ? $lastAmount : $amount;
+            $number = $first + $i - 1;
 
             Installment::create([
                 'credit_id'         => $credit->id,
-                'number'            => $i,
+                'number'            => $number,
                 'amount'            => $current,
                 'remaining_balance' => $current,
-                'due_date'          => $credit->dueDateFor($i),
+                'due_date'          => $credit->dueDateFor($number),
                 'status'            => 'pending',
             ]);
         }

@@ -2,17 +2,20 @@
 
 namespace Tests\Unit\Credits;
 
+use App\Exceptions\BusinessRuleException;
 use App\Models\Alert;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\Credit;
 use App\Models\Customer;
+use App\Services\Credits\InstallmentSyncService;
 use App\Services\Credits\RefinancingService;
 use Exception;
 
 /**
  * Refinanciar: el crédito viejo se cierra como 'refinanced', las cuotas que
- * quedaban se marcan igual, y el nuevo arranca con el saldo pendiente y los
- * mismos bienes.
+ * quedaban se marcan igual, y el nuevo se abre por el saldo pendiente, con la
+ * cuota que el cliente pactó y la numeración siguiendo en la primera impaga.
  */
 class RefinancingTest extends CreditTestCase
 {
@@ -40,8 +43,8 @@ class RefinancingTest extends CreditTestCase
             'quantity' => 2,
         ]);
 
+        // Saldo 200 y el cliente dice que paga 50 por cuota: 4 cuotas.
         $nuevo = app(RefinancingService::class)->execute($cliente, $credito, array_merge([
-            'installments' => 4,
             'installment_amount' => 50,
             'periodicity' => 'monthly',
             'start_date' => today()->addMonth()->toDateString(),
@@ -96,9 +99,9 @@ class RefinancingTest extends CreditTestCase
         $credito = $this->makeCredit([['amount' => 100], ['amount' => 100]], $cliente);
         $credito->update(['interest_type' => 'fixed', 'interest_rate' => 3]);
 
+        // 200 al 3% por cuota, pacto 56: 56 − 6 = 50 → 200 / 50 = 4 cuotas de 56 = 224.
         $nuevo = app(RefinancingService::class)->execute($cliente, $credito, [
-            'installments' => 4,
-            'installment_amount' => 50,
+            'installment_amount' => 56,
             'periodicity' => 'monthly',
             'start_date' => today()->addMonth()->toDateString(),
             'payment_day' => 5,
@@ -106,8 +109,7 @@ class RefinancingTest extends CreditTestCase
 
         $this->assertSame('fixed', $nuevo->interest_type);
         $this->assertSame('3.00', $nuevo->interest_rate);
-
-        // 200 financiados al 3% por cuota en 4 cuotas = 224
+        $this->assertSame(4, $nuevo->installments()->count());
         $this->assertSame('224.00', $nuevo->total_amount);
         $this->assertSame('56.00', $nuevo->installment_amount);
     }
@@ -125,7 +127,6 @@ class RefinancingTest extends CreditTestCase
         ]);
 
         $nuevo = app(RefinancingService::class)->execute($cliente, $credito, [
-            'installments' => 5,
             'installment_amount' => 100,
             'periodicity' => 'monthly',
             'start_date' => today()->addMonth()->toDateString(),
@@ -137,6 +138,133 @@ class RefinancingTest extends CreditTestCase
         $this->assertSame('0.00', $nuevo->down_payment);
         $this->assertSame('500.00', $nuevo->financed_amount);
         $this->assertSame('500.00', $nuevo->total_amount);
+        $this->assertSame(5, $nuevo->installments()->count());
+    }
+
+    public function test_el_nuevo_arranca_en_la_cuota_que_quedo_sin_pagar(): void
+    {
+        $cliente = Customer::factory()->create();
+
+        // Crédito de 36 cuotas: las 6 primeras pagadas, debe desde la 7.
+        $filas = [];
+
+        for ($numero = 1; $numero <= 36; $numero++) {
+            $filas[] = ['amount' => 100, 'status' => $numero <= 6 ? 'paid' : 'pending'];
+        }
+
+        $viejo = $this->makeCredit($filas, $cliente);
+        $viejo->update(['pending_balance' => 30 * 100]);
+
+        $nuevo = app(RefinancingService::class)->execute($cliente, $viejo, [
+            'installment_amount' => 100,
+            'periodicity' => 'monthly',
+            'start_date' => today()->addMonth()->toDateString(),
+            'payment_day' => 5,
+        ]);
+
+        $numeros = $nuevo->installments()->orderBy('number')->pluck('number')->all();
+
+        // 30 cuotas, numeradas de la 7 a la 36 (no de 1 a 30).
+        $this->assertSame(30, count($numeros));
+        $this->assertSame(7, min($numeros));
+        $this->assertSame(36, max($numeros));
+        $this->assertSame(7, $nuevo->firstInstallmentNumber());
+        $this->assertSame(range(7, 36), $numeros);
+
+        // La fecha de la cuota 7 es la PRIMERA del crédito nuevo, no la séptima.
+        $primera = $nuevo->installments()->orderBy('number')->firstOrFail();
+        $this->assertSame($nuevo->dueDateFor(7)->toDateString(), $primera->due_date->toDateString());
+        $this->assertTrue($primera->due_date->isFuture());
+
+        // Las pagadas del viejo siguen pagadas; las impagas quedaron refinanciadas.
+        $this->assertSame(
+            6,
+            $viejo->installments()->whereIn('number', range(1, 6))->where('status', 'paid')->count()
+        );
+        $this->assertSame(
+            30,
+            $viejo->installments()->whereIn('number', range(7, 36))->where('status', 'refinanced')->count()
+        );
+    }
+
+    public function test_pacto_que_no_cubre_los_intereses_avisa(): void
+    {
+        $cliente = Customer::factory()->create();
+        $credito = $this->makeCredit([['amount' => 100], ['amount' => 100]], $cliente);
+        $credito->update(['interest_type' => 'fixed', 'interest_rate' => 3]);
+
+        // 200 al 3%: el interés por cuota es 6, y con 6 no baja nunca el saldo.
+        try {
+            app(RefinancingService::class)->execute($cliente, $credito, [
+                'installment_amount' => 6,
+                'periodicity' => 'monthly',
+                'start_date' => today()->addMonth()->toDateString(),
+                'payment_day' => 5,
+            ]);
+
+            $this->fail('Debía avisar que el pacto no cubre los intereses.');
+        } catch (BusinessRuleException $error) {
+            $this->assertSame('installment_amount', $error->campo);
+            $this->assertSame(
+                __('ui.validation.refinance_pact_below_interest', ['interest' => '6.00']),
+                $error->getMessage()
+            );
+        }
+    }
+
+    public function test_pacto_que_necesita_mas_cuotas_que_el_maximo_avisa(): void
+    {
+        $cliente = Customer::factory()->create();
+        $credito = $this->makeCredit([['amount' => 100], ['amount' => 100]], $cliente);
+
+        try {
+            app(RefinancingService::class)->execute($cliente, $credito, [
+                'installment_amount' => 1,
+                'periodicity' => 'monthly',
+                'start_date' => today()->addMonth()->toDateString(),
+                'payment_day' => 5,
+            ]);
+
+            $this->fail('Debía avisar que con esa cuota no alcanza el máximo de cuotas.');
+        } catch (BusinessRuleException $error) {
+            $this->assertSame('installment_amount', $error->campo);
+            $this->assertSame(
+                __('ui.validation.refinance_too_many_installments', [
+                    'needed' => 200,
+                    'max' => (int) config('quantum.installments.max', 100),
+                ]),
+                $error->getMessage()
+            );
+        }
+    }
+
+    public function test_sincronizar_un_refinanciado_conserva_la_numeracion(): void
+    {
+        $cliente = Customer::factory()->create();
+        $filas = [];
+
+        for ($numero = 1; $numero <= 36; $numero++) {
+            $filas[] = ['amount' => 100, 'status' => $numero <= 6 ? 'paid' : 'pending'];
+        }
+
+        $viejo = $this->makeCredit($filas, $cliente);
+        $viejo->update(['pending_balance' => 30 * 100]);
+
+        $nuevo = app(RefinancingService::class)->execute($cliente, $viejo, [
+            'installment_amount' => 100,
+            'periodicity' => 'monthly',
+            'start_date' => today()->addMonth()->toDateString(),
+            'payment_day' => 5,
+        ]);
+
+        // Subir la cuota (edición) no debe renumerar desde 1 ni crear cuotas huérfanas.
+        $nuevo->update(['installment_amount' => 110]);
+        app(InstallmentSyncService::class)->sync($nuevo->fresh());
+
+        $numeros = $nuevo->installments()->orderBy('number')->pluck('number')->all();
+
+        $this->assertCount(30, $numeros);
+        $this->assertSame(range(7, 36), $numeros);
     }
 
     public function test_refinanciar_cancela_las_alertas_de_las_cuotas_que_quedan(): void
@@ -157,7 +285,6 @@ class RefinancingTest extends CreditTestCase
         ]);
 
         app(RefinancingService::class)->execute($cliente, $credito, [
-            'installments' => 2,
             'installment_amount' => 50,
             'periodicity' => 'monthly',
             'start_date' => today()->addMonth()->toDateString(),
@@ -190,7 +317,6 @@ class RefinancingTest extends CreditTestCase
             Customer::factory()->create(),
             $credito,
             [
-                'installments' => 2,
                 'installment_amount' => 50,
                 'periodicity' => 'monthly',
                 'start_date' => today()->toDateString(),
