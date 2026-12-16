@@ -26,11 +26,12 @@ class SalespeopleSalesWidgetTest extends TestCase
         );
     }
 
-    private function ingreso(string $vendedor, float $monto, string $fecha = '2026-11-10'): Inflow
+    private function ingreso(string $vendedor, float $monto, string $fecha = '2026-11-10', ?float $pagado = null): Inflow
     {
         return Inflow::factory()->create([
             'salesperson' => $vendedor,
             'amount' => $monto,
+            'amount_paid' => $pagado ?? $monto,
             'date' => $fecha,
         ]);
     }
@@ -77,6 +78,30 @@ class SalespeopleSalesWidgetTest extends TestCase
         // Los totales: Francisco 450, Roberto 500.
         $this->assertStringContainsString('450', $html);
         $this->assertStringContainsString('500', $html);
+    }
+
+    public function test_vendido_no_suma_lo_pendiente(): void
+    {
+        $this->actingAs($this->admin());
+        filament()->setCurrentPanel(filament()->getPanel('admin'));
+
+        $francisco = $this->vendedor('VEN-001', 'Francisco Salvador Funes Facundo');
+
+        // Facturado 1.000 con 400 cobrados, y otra de 500 sin cobrar nada.
+        $this->ingreso($francisco->name, 1000, '2026-11-10', 400);
+        $this->ingreso($francisco->name, 500, '2026-11-11', 0);
+
+        $html = Livewire::test(SalespeopleSalesWidget::class, [
+            'pageFilters' => ['startDate' => '2026-11-01', 'endDate' => '2026-11-30'],
+        ])
+            ->assertOk()
+            ->assertSee($francisco->name)
+            ->html();
+
+        // «Vendido» muestra 400 (lo cobrado), no 1.000 ni 1.500.
+        $this->assertStringContainsString('400', $html);
+        $this->assertStringNotContainsString('1,500', $html);
+        $this->assertStringNotContainsString('1,000', $html);
     }
 
     public function test_solo_vendedores_activos_con_codigo_ven(): void

@@ -16,9 +16,9 @@ use Filament\Widgets\TableWidget;
  * Vendido por vendedor en el rango.
  *
  * Lista solo a los empleados ACTIVOS con código de vendedor (prefijo VEN-):
- * suma los ingresos que cada uno tiene anotados (`inflows.salesperson`) y los
- * ordena de mayor a menor. Lo que esté a nombre de alguien sin ese código
- * (o inactivo) no entra.
+ * suma lo COBRADO que cada uno tiene anotado (`inflows.amount_paid`) y los
+ * ordena de mayor a menor. Las facturas pendientes no cuentan; lo que esté a
+ * nombre de alguien sin ese código (o inactivo) no entra.
  *
  * Solo los vendedores con código VEN-001 y VEN-002 (Francisco Salvador Funes
  * Facundo y Roberto Antonio Campos Osorio) llevan el nombre como enlace al
@@ -80,7 +80,7 @@ class SalespeopleSalesWidget extends TableWidget
             ->get(['code', 'name']);
 
         $totales = Inflow::query()
-            ->selectRaw('lower(trim(salesperson)) as clave, count(*) as ingresos, sum(amount) as vendido')
+            ->selectRaw('lower(trim(salesperson)) as clave, count(*) as ingresos, sum(amount_paid) as vendido')
             ->when($desde, fn ($query, string $date) => $query->whereDate('date', '>=', $date))
             ->when($hasta, fn ($query, string $date) => $query->whereDate('date', '<=', $date))
             ->groupByRaw('1')
