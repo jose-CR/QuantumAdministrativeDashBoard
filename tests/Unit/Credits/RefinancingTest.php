@@ -187,6 +187,36 @@ class RefinancingTest extends CreditTestCase
         );
     }
 
+    public function test_la_division_exacta_no_agrega_una_cuota_de_mas(): void
+    {
+        $cliente = Customer::factory()->create();
+
+        // 36 cuotas de 248.60; pagó 10 y se quedó en la 11: saldo 26 × 248.60.
+        $filas = [];
+
+        for ($numero = 1; $numero <= 36; $numero++) {
+            $filas[] = ['amount' => 248.60, 'status' => $numero <= 10 ? 'paid' : 'pending'];
+        }
+
+        $viejo = $this->makeCredit($filas, $cliente);
+        $viejo->update(['pending_balance' => round(26 * 248.60, 2)]);
+
+        // El cliente sigue pagando lo mismo: 6463.60 / 248.60 = 26 exacto.
+        // En coma flotante la división da 26.000000000000004 y un ceil() pelado
+        // creaba una cuota número 37 de más.
+        $nuevo = app(RefinancingService::class)->execute($cliente, $viejo, [
+            'installment_amount' => 248.60,
+            'periodicity' => 'monthly',
+            'start_date' => today()->addMonth()->toDateString(),
+            'payment_day' => 5,
+        ]);
+
+        $this->assertSame(26, $nuevo->installments()->count());
+        $this->assertSame(11, $nuevo->firstInstallmentNumber());
+        $this->assertSame(36, $nuevo->lastInstallmentNumber());
+        $this->assertSame('6463.60', $nuevo->total_amount);
+    }
+
     public function test_pacto_que_no_cubre_los_intereses_avisa(): void
     {
         $cliente = Customer::factory()->create();

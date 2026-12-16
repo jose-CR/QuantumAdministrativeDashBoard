@@ -140,9 +140,11 @@ class RefinancingService
                 ]));
             }
 
-            $count = (int) ceil($balance / ($pact - $interesPorCuota));
+            // La tolerancia evita una cuota de más cuando la división da exacta:
+            // 6463.60 / 248.60 = 26.000000000000004 en coma flotante.
+            $count = (int) ceil($balance / ($pact - $interesPorCuota) - 1e-9);
         } else {
-            $count = (int) ceil($balance / $pact);
+            $count = (int) ceil($balance / $pact - 1e-9);
         }
 
         $count = max(1, $count);
