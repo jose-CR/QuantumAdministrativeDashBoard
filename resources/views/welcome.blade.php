@@ -8,8 +8,8 @@
 
         <meta name="description" content="Panel administrativo de Quantum: clientes, créditos, caja, inventario y planilla del taller de vehículos eléctricos y baterías de litio.">
         <meta name="author" content="The Sea Turtle">
-        <meta name="theme-color" content="#05131a" media="(prefers-color-scheme: dark)">
-        <meta name="theme-color" content="#f2faf6" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#03150f" media="(prefers-color-scheme: dark)">
+        <meta name="theme-color" content="#f3fbf5" media="(prefers-color-scheme: light)">
 
         <meta property="og:type" content="website">
         <meta property="og:site_name" content="{{ config('app.name') }}">
@@ -25,28 +25,28 @@
              * igual (antes salía sin estilos: texto con serif y botón roto).
              */
             :root {
-                --bg: #f2faf6;
-                --bg-2: #e3f3ec;
-                --ink: #0b1f27;
-                --ink-soft: #40606c;
-                --accent: #0f8f7a;
-                --accent-2: #14b8a6;
+                --bg: #f3fbf5;
+                --bg-2: #d9f2e3;
+                --ink: #06231a;
+                --ink-soft: #3c6355;
+                --accent: #0f9d6a;
+                --accent-2: #34c38f;
                 --card: rgba(255, 255, 255, .72);
-                --line: rgba(11, 31, 39, .12);
-                --glow: rgba(20, 184, 166, .18);
+                --line: rgba(6, 35, 26, .12);
+                --glow: rgba(16, 185, 129, .20);
             }
 
             @media (prefers-color-scheme: dark) {
                 :root {
-                    --bg: #05131a;
-                    --bg-2: #082029;
-                    --ink: #e8f6f3;
-                    --ink-soft: #9db8c1;
-                    --accent: #2dd4bf;
-                    --accent-2: #22d3ee;
+                    --bg: #03150f;
+                    --bg-2: #062a1f;
+                    --ink: #e9fbf2;
+                    --ink-soft: #9cc7b4;
+                    --accent: #34d399;
+                    --accent-2: #6ee7b7;
                     --card: rgba(255, 255, 255, .04);
-                    --line: rgba(232, 246, 243, .12);
-                    --glow: rgba(34, 211, 238, .16);
+                    --line: rgba(233, 251, 242, .12);
+                    --glow: rgba(52, 211, 153, .18);
                 }
             }
 
@@ -77,23 +77,6 @@
                 text-align: center;
             }
 
-            .marca {
-                display: inline-flex;
-                align-items: center;
-                gap: .6rem;
-                padding: .4rem .85rem .4rem .5rem;
-                border: 1px solid var(--line);
-                border-radius: 999px;
-                background: var(--card);
-                font-size: .78rem;
-                letter-spacing: .08em;
-                text-transform: uppercase;
-                color: var(--ink-soft);
-                margin-bottom: 1.75rem;
-            }
-
-            .marca svg { width: 1.05rem; height: 1.05rem; color: var(--accent); }
-
             .logo {
                 width: 5.25rem;
                 height: 5.25rem;
@@ -105,7 +88,7 @@
                 margin-bottom: 1.5rem;
             }
 
-            .logo svg { width: 2.6rem; height: 2.6rem; color: #05131a; }
+            .logo svg { width: 2.6rem; height: 2.6rem; color: #03150f; }
 
             h1 {
                 margin: 0;
@@ -150,24 +133,6 @@
             .boton svg { width: 1.05rem; height: 1.05rem; transition: transform .15s ease; }
             .boton:hover svg { transform: translateX(3px); }
 
-            .modulos {
-                margin-top: 2.75rem;
-                display: flex;
-                flex-wrap: wrap;
-                gap: .5rem;
-                justify-content: center;
-                max-width: 36rem;
-            }
-
-            .modulo {
-                font-size: .8rem;
-                color: var(--ink-soft);
-                border: 1px solid var(--line);
-                background: var(--card);
-                border-radius: .65rem;
-                padding: .4rem .75rem;
-            }
-
             footer {
                 padding: 1.5rem 1.25rem 2rem;
                 text-align: center;
@@ -175,8 +140,6 @@
                 color: var(--ink-soft);
                 border-top: 1px solid var(--line);
             }
-
-            footer a { color: inherit; text-decoration: none; border-bottom: 1px dotted var(--line); }
 
             @media (prefers-reduced-motion: reduce) {
                 .boton, .boton svg { transition: none; }
@@ -194,8 +157,7 @@
             <h1>{{ config('app.name') }}</h1>
 
             <p class="bajada">
-                Panel administrativo del taller de vehículos eléctricos y baterías de litio:
-                clientes, créditos, caja, inventario y planilla en un solo lugar.
+                Panel administrativo
             </p>
 
             <div class="acciones">
@@ -205,14 +167,6 @@
                         <path fill-rule="evenodd" d="M10.293 3.293a1 1 0 011.414 0l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414-1.414L13.586 10H4a1 1 0 110-2h9.586l-3.293-3.293a1 1 0 010-1.414z" clip-rule="evenodd"/>
                     </svg>
                 </a>
-            </div>
-
-            <div class="modulos" aria-hidden="true">
-                <span class="modulo">Clientes</span>
-                <span class="modulo">Créditos</span>
-                <span class="modulo">Caja</span>
-                <span class="modulo">Inventario</span>
-                <span class="modulo">Planilla</span>
             </div>
         </main>
 
