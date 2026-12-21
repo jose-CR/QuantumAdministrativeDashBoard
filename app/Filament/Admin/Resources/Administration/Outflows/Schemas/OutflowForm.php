@@ -17,6 +17,7 @@ use Filament\Forms\Components\RichEditor;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 
 class OutflowForm
@@ -68,44 +69,25 @@ class OutflowForm
     }
 
     /**
-     * Áreas para el select: las del catálogo JSON más las que quedaron como texto
-     * libre en egresos viejos. Sin la unión, editar un egreso anterior falla la
-     * validación del select porque su área no está en la lista.
+     * Áreas para el select: solo las del catálogo JSON. Al editar un egreso viejo
+     * cuyo área ya no está en el catálogo, se agrega el valor actual para que la
+     * validación no lo rechace; así un área quitada deja de salir en egresos nuevos
+     * sin romper los que ya la tienen.
      *
      * @return array<string, string>
      */
-    public static function areaOptions(): array
+    public static function areaOptions(?string $actual = null): array
     {
         try {
-            $catalogo = app(AreasCatalog::class)->all();
+            $opciones = app(AreasCatalog::class)->options();
         } catch (Throwable) {
-            $catalogo = [];
+            $opciones = [];
         }
 
-        $opciones = [];
-        $enCatalogo = [];
+        $actual = trim((string) $actual);
 
-        foreach ($catalogo as $area) {
-            $area = (string) $area;
-
-            if ($area === '') {
-                continue;
-            }
-
-            $enCatalogo[mb_strtolower($area)] = true;
-            $opciones[$area] = $area;
-        }
-
-        $usadas = Outflow::query()
-            ->select('area')
-            ->distinct()
-            ->orderBy('area')
-            ->pluck('area');
-
-        foreach ($usadas as $area) {
-            if (filled($area) && ! isset($enCatalogo[mb_strtolower((string) $area)])) {
-                $opciones[(string) $area] = (string) $area;
-            }
+        if ($actual !== '' && ! isset($opciones[$actual])) {
+            $opciones[$actual] = $actual;
         }
 
         ksort($opciones);
@@ -157,7 +139,7 @@ class OutflowForm
 
                 Select::make('area')
                     ->label(__('resources.flow.outflow.area'))
-                    ->options(fn (): array => static::areaOptions())
+                    ->options(fn (Get $get): array => static::areaOptions($get('area')))
                     ->searchable()
                     ->native(false)
                     ->required(),
