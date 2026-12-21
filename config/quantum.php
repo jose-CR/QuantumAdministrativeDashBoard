@@ -64,6 +64,14 @@ return [
     ],
 
     /*
+     * Áreas del taller (catálogo chico en JSON, igual que el de empresas).
+     * Vacío = storage/app/private/catalogs/areas.json.
+     */
+    'areas' => [
+        'path' => env('AREAS_CATALOG_PATH'),
+    ],
+
+    /*
      * Publicación por túnel: cuando el vhost marca PUBLIC_IMAGES_ONLY, el panel
      * responde 404 y solo pasa /img. Acá queda el valor para pruebas.
      */

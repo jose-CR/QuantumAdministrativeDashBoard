@@ -5,6 +5,7 @@ namespace App\Filament\Admin\Resources\Administration\Outflows\Schemas;
 use App\Models\Article;
 use App\Models\Attachment;
 use App\Models\Outflow;
+use App\Support\Catalogs\AreasCatalog;
 use App\Support\Catalogs\CompaniesCatalog;
 use App\Support\DocumentTypes;
 use Throwable;
@@ -66,6 +67,52 @@ class OutflowForm
         return $opciones;
     }
 
+    /**
+     * Áreas para el select: las del catálogo JSON más las que quedaron como texto
+     * libre en egresos viejos. Sin la unión, editar un egreso anterior falla la
+     * validación del select porque su área no está en la lista.
+     *
+     * @return array<string, string>
+     */
+    public static function areaOptions(): array
+    {
+        try {
+            $catalogo = app(AreasCatalog::class)->all();
+        } catch (Throwable) {
+            $catalogo = [];
+        }
+
+        $opciones = [];
+        $enCatalogo = [];
+
+        foreach ($catalogo as $area) {
+            $area = (string) $area;
+
+            if ($area === '') {
+                continue;
+            }
+
+            $enCatalogo[mb_strtolower($area)] = true;
+            $opciones[$area] = $area;
+        }
+
+        $usadas = Outflow::query()
+            ->select('area')
+            ->distinct()
+            ->orderBy('area')
+            ->pluck('area');
+
+        foreach ($usadas as $area) {
+            if (filled($area) && ! isset($enCatalogo[mb_strtolower((string) $area)])) {
+                $opciones[(string) $area] = (string) $area;
+            }
+        }
+
+        ksort($opciones);
+
+        return $opciones;
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -108,8 +155,11 @@ class OutflowForm
                     ->numeric()
                     ->required(),
 
-                TextInput::make('area')
+                Select::make('area')
                     ->label(__('resources.flow.outflow.area'))
+                    ->options(fn (): array => static::areaOptions())
+                    ->searchable()
+                    ->native(false)
                     ->required(),
 
                 Section::make('Article')
