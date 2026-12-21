@@ -69,4 +69,24 @@ class InflowFiltersTest extends TestCase
             ->assertCanSeeTableRecords([$suyo])
             ->assertCanNotSeeTableRecords([$ajeno]);
     }
+
+    public function test_filtra_por_metodo_de_pago(): void
+    {
+        $efectivo = Inflow::factory()->create([
+            'customer_id' => Customer::factory()->create()->id,
+            'payment_method' => 'cash',
+            'invoice_number' => 'INV-' . uniqid(),
+        ]);
+
+        $transferencia = Inflow::factory()->create([
+            'customer_id' => Customer::factory()->create()->id,
+            'payment_method' => 'transfer',
+            'invoice_number' => 'INV-' . uniqid(),
+        ]);
+
+        Livewire::test(ListInflows::class)
+            ->filterTable('payment_method', 'transfer')
+            ->assertCanSeeTableRecords([$transferencia])
+            ->assertCanNotSeeTableRecords([$efectivo]);
+    }
 }

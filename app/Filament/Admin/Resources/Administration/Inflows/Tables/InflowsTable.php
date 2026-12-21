@@ -150,6 +150,16 @@ class InflowsTable
                         'paid' => __('resources.clients.statuses.paid'),
                     ]),
 
+                SelectFilter::make('payment_method')
+                    ->label(__('resources.flow.inflow.payment_method'))
+                    ->options([
+                        'cash' => __('resources.credits.clients.pay_installment.payment_methods.cash'),
+                        'card' => __('resources.credits.clients.pay_installment.payment_methods.card'),
+                        'transfer' => __('resources.credits.clients.pay_installment.payment_methods.transfer'),
+                        'cheque' => __('resources.credits.clients.pay_installment.payment_methods.cheque'),
+                        'quedan' => __('resources.credits.clients.pay_installment.payment_methods.quedan'),
+                    ]),
+
                 SelectFilter::make('document_type')
                     ->label(__('ui.document_types.label'))
                     ->options(DocumentTypes::options(DocumentTypes::inflow())),
