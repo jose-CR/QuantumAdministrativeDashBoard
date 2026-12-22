@@ -5,6 +5,7 @@ namespace App\Services\Reports;
 use App\Models\Credit;
 use App\Models\Tag;
 use App\Models\Customer;
+use App\Models\Gestion;
 use App\Support\ElSalvadorCatalogo;
 use App\Support\PythonBinary;
 use App\Support\TagTypes;
@@ -136,6 +137,7 @@ final class CustomerStatementService
                 'cliente' => $this->customerData($cliente),
                 'vendedor' => $this->salespersonOf($creditosCliente),
                 'resumen' => $this->summary($creditosCliente),
+                'gestiones' => $this->gestiones($cliente),
                 'creditos' => $creditosCliente->map(fn (Credit $credito): array => [
                     'credito' => $this->creditData($credito),
                     'articulos' => $this->items($credito),
@@ -193,7 +195,6 @@ final class CustomerStatementService
             'inicio' => $credito->start_date?->format('d/m/Y'),
             'dia_pago' => $credito->payment_day,
             'periodicidad' => $credito->periodicity,
-            'notas' => null,
         ];
     }
 
@@ -329,6 +330,39 @@ final class CustomerStatementService
             ->first();
 
         return $elegido->salesperson;
+    }
+
+    /**
+     * Gestiones de cobranza del cliente, de la más reciente a la más vieja.
+     *
+     * Son las que el vendedor necesita antes de llamar: qué se habló la última vez
+     * y con quién. Se toman del cliente (no del crédito) porque la historia es suya
+     * y sirve igual si mañana se le abre otro crédito. El límite sale de
+     * config('quantum.statement.gestiones').
+     *
+     * @return array<int, array{fecha: ?string, persona: string, telefono: string, comentario: string}>
+     */
+    private function gestiones(Customer $cliente): array
+    {
+        $limite = max(0, (int) config('quantum.statement.gestiones', 5));
+
+        if ($limite === 0) {
+            return [];
+        }
+
+        return $cliente->gestiones()
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->limit($limite)
+            ->get()
+            ->map(fn (Gestion $gestion): array => [
+                'fecha' => $gestion->created_at?->format('d/m/Y H:i'),
+                'persona' => (string) $gestion->persona,
+                'telefono' => (string) $gestion->numero_telefono,
+                'comentario' => (string) $gestion->comentario,
+            ])
+            ->values()
+            ->all();
     }
 
 }

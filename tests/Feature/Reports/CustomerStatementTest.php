@@ -5,6 +5,7 @@ namespace Tests\Feature\Reports;
 use App\Filament\Admin\Actions\CustomerStatementAction;
 use App\Models\Credit;
 use App\Models\Customer;
+use App\Models\Gestion;
 use App\Models\Inflow;
 use App\Services\Reports\CustomerStatementService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -82,6 +83,23 @@ class CustomerStatementTest extends TestCase
         $salida = shell_exec(escapeshellarg(\App\Support\PythonBinary::path()) . ' -c ' . escapeshellarg($script) . ' ' . escapeshellarg($ruta));
 
         return json_decode(trim((string) $salida), true) ?: [];
+    }
+
+    /**
+     * Todos los textos de una hoja, unidos, para buscar un rótulo o un comentario.
+     */
+    private function textosDeHoja(string $ruta, int $indice): string
+    {
+        $script = 'import sys, json; from openpyxl import load_workbook; '
+            . 'w = load_workbook(sys.argv[1]); s = w.worksheets[int(sys.argv[2])]; '
+            . 'print(json.dumps([c.value for row in s.iter_rows() for c in row if isinstance(c.value, str)]))';
+
+        $salida = shell_exec(
+            escapeshellarg(\App\Support\PythonBinary::path()) . ' -c ' . escapeshellarg($script)
+            . ' ' . escapeshellarg($ruta) . ' ' . escapeshellarg((string) $indice)
+        );
+
+        return implode(' | ', json_decode(trim((string) $salida), true) ?: []);
     }
 
     public function test_arma_una_cuenta_por_cliente_con_todos_sus_creditos(): void
@@ -221,6 +239,92 @@ class CustomerStatementTest extends TestCase
         $this->expectException(\RuntimeException::class);
 
         app(CustomerStatementService::class)->build(collect());
+    }
+
+    public function test_el_informe_trae_las_gestiones_del_cliente_de_la_mas_reciente_a_la_mas_vieja(): void
+    {
+        [$cliente] = $this->clienteConCredito('Cliente Con Gestiones');
+        $otro = Customer::factory()->create(['full_name' => 'Otro Cliente']);
+
+        Gestion::factory()->create([
+            'customer_id' => $cliente->id,
+            'persona' => 'Laura Gómez',
+            'comentario' => 'Llamada vieja',
+            'created_at' => now()->subDays(3),
+        ]);
+
+        Gestion::factory()->create([
+            'customer_id' => $cliente->id,
+            'persona' => 'Juan Pérez',
+            'numero_telefono' => '7123-4567',
+            'comentario' => 'Prometió pagar el viernes',
+            'created_at' => now()->subDay(),
+        ]);
+
+        // La gestión de otro cliente no se cuela en este informe.
+        Gestion::factory()->create([
+            'customer_id' => $otro->id,
+            'comentario' => 'De otro cliente',
+            'created_at' => now(),
+        ]);
+
+        $datos = app(CustomerStatementService::class)->payload($this->creditosDe($cliente));
+
+        $gestiones = $datos['clientes'][0]['gestiones'];
+
+        $this->assertCount(2, $gestiones);
+        $this->assertSame('Prometió pagar el viernes', $gestiones[0]['comentario']);
+        $this->assertSame('Juan Pérez', $gestiones[0]['persona']);
+        $this->assertSame('7123-4567', $gestiones[0]['telefono']);
+        $this->assertSame('Llamada vieja', $gestiones[1]['comentario']);
+        $this->assertNotEmpty($gestiones[0]['fecha']);
+    }
+
+    public function test_del_historial_solo_van_las_ultimas_gestiones(): void
+    {
+        [$cliente] = $this->clienteConCredito('Cliente Con Muchas Gestiones');
+
+        foreach (range(1, 7) as $numero) {
+            Gestion::factory()->create([
+                'customer_id' => $cliente->id,
+                'comentario' => 'Gestión ' . $numero,
+                'created_at' => now()->subDays(10 - $numero), // la 7 es la más nueva
+            ]);
+        }
+
+        $datos = app(CustomerStatementService::class)->payload($this->creditosDe($cliente));
+        $gestiones = $datos['clientes'][0]['gestiones'];
+
+        $this->assertCount(5, $gestiones);
+        $this->assertSame('Gestión 7', $gestiones[0]['comentario']);
+        $this->assertSame('Gestión 3', $gestiones[4]['comentario']);
+    }
+
+    public function test_el_excel_trae_el_bloque_de_gestiones_en_la_hoja_del_cliente(): void
+    {
+        [$cliente] = $this->clienteConCredito('Cliente Con Gestiones en Excel');
+
+        Gestion::factory()->create([
+            'customer_id' => $cliente->id,
+            'persona' => 'Laura Gómez',
+            'comentario' => 'Pide pagar el viernes.',
+        ]);
+
+        $ruta = app(CustomerStatementService::class)->build($this->creditosDe($cliente));
+
+        $hojaCliente = $this->textosDeHoja($ruta, 1);
+
+        $this->assertStringContainsString('GESTIONES DE COBRO', $hojaCliente);
+        $this->assertStringContainsString('Pide pagar el viernes.', $hojaCliente);
+        $this->assertStringContainsString('Laura Gómez', $hojaCliente);
+
+        // El resumen muestra la fecha y quién hizo la última gestión.
+        $resumen = $this->textosDeHoja($ruta, 0);
+
+        $this->assertStringContainsString('Última gestión', $resumen);
+        $this->assertStringContainsString('Laura Gómez', $resumen);
+
+        @unlink($ruta);
     }
 
     public function test_la_accion_del_tablero_se_arma(): void
