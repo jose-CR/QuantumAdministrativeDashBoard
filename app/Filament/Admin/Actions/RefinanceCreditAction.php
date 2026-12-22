@@ -13,6 +13,7 @@ use App\Services\LoanCalculatorService;
 use App\Support\Ui\Alert;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -58,24 +59,31 @@ class RefinanceCreditAction extends Action
     }
 
     /**
-     * Vista previa del crédito nuevo: cuota, total e intereses.
-     *
-     * Es solo la vista: al guardar, el servicio vuelve a calcular con los mismos
-     * datos, así el número que se ve es el que queda.
+     * Vista previa del crédito nuevo: cuántas cuotas salen con la cuota pactada
+     * y cómo queda el total. Es solo la vista: al guardar, el servicio vuelve a
+     * calcular con los mismos datos, así el número que se ve es el que queda.
      */
     protected static function preview(callable $set, Get $get): void
     {
+        $saldo = (float) $get('initial_amount');
+        $pacto = (float) $get('installment_amount');
+        $tipo = ($get('interest_type') ?? 'auto') === 'fixed' ? 'fixed' : 'auto';
+        $tasa = (float) ($get('interest_rate') ?? 0);
+
         try {
+            $cuotas = RefinancingService::countForPact($saldo, $pacto, $tipo, $tasa);
+
             $cotizacion = app(LoanCalculatorService::class)->calculate([
-                'initial_amount' => (float) $get('initial_amount'),
+                'initial_amount' => $saldo,
                 'down_payment' => 0,
-                'installments' => (int) ($get('installments') ?? 0),
-                'installment_amount' => (float) ($get('installment_amount') ?? 0),
-                'interest_type' => $get('interest_type') ?? 'auto',
-                'interest_rate' => (float) ($get('interest_rate') ?? 0),
+                'installments' => $cuotas,
+                'installment_amount' => $pacto,
+                'interest_type' => $tipo,
+                'interest_rate' => $tasa,
             ]);
         } catch (\Throwable) {
-            // Faltan datos para cotizar: se limpia la vista previa.
+            // Con esa cuota no se cubre el saldo (o faltan datos): se limpia la vista.
+            $set('planned_installments', null);
             $set('preview_installment', null);
             $set('preview_total', null);
             $set('preview_interest', null);
@@ -83,6 +91,7 @@ class RefinanceCreditAction extends Action
             return;
         }
 
+        $set('planned_installments', $cuotas);
         $set('preview_installment', $cotizacion['installment_amount']);
         $set('preview_total', $cotizacion['total_amount']);
         $set('preview_interest', $cotizacion['total_interest']);
@@ -96,41 +105,56 @@ class RefinanceCreditAction extends Action
      */
     protected function datosPara(Credit $credit): array
     {
-        $cuotas = max(1, (int) $credit->installments);
-        $tipoInteres = $credit->interest_type ?? 'auto';
+        $servicio = app(RefinancingService::class);
+        $saldo = round((float) $credit->pending_balance, 2);
+
+        // Cuántas cuotas quedan por pagar (no el total del crédito): son
+        // las que se reparten en el plan por defecto.
+        $pendientes = $credit->installments()
+            ->whereIn('status', \App\Models\Installment::UNPAID_STATUSES)
+            ->count();
+        $cuotas = max(1, $pendientes ?: (int) $credit->installments);
+        $tipoInteres = ($credit->interest_type ?? 'auto') === 'fixed' ? 'fixed' : 'auto';
+        $tasa = $tipoInteres === 'fixed' ? (float) $credit->interest_rate : 0.0;
+
+        // La numeración sigue donde se quedó: la primera cuota impaga.
+        $primera = $servicio->firstUnpaidNumber($credit);
+
+        // Default: la misma cantidad de cuotas que quedaban (sin recargo
+        // extra en modo automático; con la tasa, si es fija).
+        $pacto = round($saldo / $cuotas + ($saldo * $tasa / 100), 2);
 
         $datos = [
-            'initial_amount' => (float) $credit->pending_balance,
+            'initial_amount' => $saldo,
             'interest_type' => $tipoInteres,
             'interest_rate' => (float) $credit->interest_rate,
-            'installments' => $cuotas,
-            // En modo calculado el default reparte la deuda sin interés extra:
-            // el usuario sube la cuota si quiere cobrar intereses.
-            'installment_amount' => $tipoInteres === 'fixed'
-                ? (float) $credit->installment_amount
-                : round((float) $credit->pending_balance / $cuotas, 2),
-            'start_date' => today()->addMonth(),
-            'periodicity' => $credit->periodicity,
-            'payment_day' => $credit->payment_day,
+            'first_number' => $primera,
+            'installment_amount' => $pacto,
             'interest_label' => $tipoInteres === 'fixed'
                 ? 'Fijo: ' . (float) $credit->interest_rate . '% por cuota'
                 : __('ui.refinance.auto_option'),
+            'periodicity' => $credit->periodicity,
+            'start_date' => today()->addMonth(),
+            'payment_day' => $credit->payment_day,
         ];
 
         try {
+            $plan = $servicio->planFromPact($credit, $saldo, $pacto);
+
             $cotizacion = app(LoanCalculatorService::class)->calculate([
-                'initial_amount' => $datos['initial_amount'],
+                'initial_amount' => $saldo,
                 'down_payment' => 0,
-                'installments' => $datos['installments'],
-                'installment_amount' => $datos['installment_amount'],
-                'interest_type' => $datos['interest_type'],
-                'interest_rate' => $datos['interest_rate'],
+                'installments' => $plan['installments'],
+                'installment_amount' => $pacto,
+                'interest_type' => $tipoInteres,
+                'interest_rate' => (float) $credit->interest_rate,
             ]);
         } catch (\Throwable) {
             return $datos;
         }
 
         return $datos + [
+            'planned_installments' => $plan['installments'],
             'preview_installment' => $cotizacion['installment_amount'],
             'preview_total' => $cotizacion['total_amount'],
             'preview_interest' => $cotizacion['total_interest'],
@@ -212,25 +236,25 @@ class RefinanceCreditAction extends Action
                     ->disabled()
                     ->dehydrated(false),
 
-                TextInput::make('installments')
-                    ->label(__('ui.refinance.installments'))
+                TextInput::make('first_number')
+                    ->label(__('ui.refinance.first_number'))
+                    ->disabled()
+                    ->dehydrated(false),
+
+                TextInput::make('installment_amount')
+                    ->label(__('ui.refinance.pact_amount'))
                     ->numeric()
-                    ->minValue(1)
-                    ->maxValue((int) config('quantum.installments.max', 100))
+                    ->minValue(0.01)
+                    ->prefix('$')
+                    ->helperText(__('ui.refinance.pact_help'))
                     ->required()
                     ->live()
                     ->afterStateUpdated(fn (callable $set, Get $get) => self::preview($set, $get)),
 
-                TextInput::make('installment_amount')
-                    ->label(__('ui.refinance.installment_amount'))
-                    ->numeric()
-                    ->minValue(0.01)
-                    ->prefix('$')
-                    ->helperText(__('ui.refinance.installment_help'))
-                    ->visible(fn (Get $get) => ($get('interest_type') ?? 'auto') === 'auto')
-                    ->required(fn (Get $get) => ($get('interest_type') ?? 'auto') === 'auto')
-                    ->live()
-                    ->afterStateUpdated(fn (callable $set, Get $get) => self::preview($set, $get)),
+                TextInput::make('planned_installments')
+                    ->label(__('ui.refinance.planned_installments'))
+                    ->disabled()
+                    ->dehydrated(false),
 
                 Select::make('periodicity')
                     ->label('Periodicidad')
@@ -251,6 +275,9 @@ class RefinanceCreditAction extends Action
                     ->minValue(1)
                     ->maxValue(31)
                     ->required(),
+
+                Hidden::make('interest_type'),
+                Hidden::make('interest_rate'),
 
                 /*
                  * Así queda el crédito nuevo. Todo lo de abajo es solo lectura: se

@@ -82,6 +82,7 @@ class Credit extends Model
         'financed_amount',       // Monto que realmente se financia (sin prima)
 
         'installments',          // Cantidad total de cuotas
+        'first_installment_number', // Número de la primera cuota (1, o la que sigue en un refinanciamiento)
         'installment_amount',    // Monto fijo de cada cuota
         'interest_type',         // 'auto' = sale del cálculo, 'fixed' = tasa pactada
 
@@ -129,6 +130,7 @@ class Credit extends Model
             'down_payment'       => 'decimal:2',
             'financed_amount'    => 'decimal:2',
             'installments' => 'integer',
+            'first_installment_number' => 'integer',
             'installment_amount' => 'decimal:2',
             'interest_rate'      => 'decimal:2',
             'total_interest'     => 'decimal:2',
@@ -143,21 +145,46 @@ class Credit extends Model
     }
 
     /**
+     * Número de la primera cuota del crédito.
+     *
+     * Es 1 en los créditos normales; en un refinanciamiento sigue la numeración
+     * del crédito viejo (si el cliente se quedó en la cuota 7, el nuevo arranca
+     * en la 7).
+     */
+    public function firstInstallmentNumber(): int
+    {
+        return max(1, (int) ($this->first_installment_number ?? 1));
+    }
+
+    /**
+     * Número de la última cuota: primera + cantidad − 1.
+     */
+    public function lastInstallmentNumber(): int
+    {
+        return $this->firstInstallmentNumber() + max(0, (int) $this->installments - 1);
+    }
+
+    /**
      * Cuándo vence la cuota número $number.
      *
      * Manda el DÍA DE PAGO pactado, no el día en que se abrió el crédito: un crédito
      * del 10/11 con día de pago 27 vence el 27/12, el 27/01… y no el 10 de cada mes.
      * Si el mes es más corto que el día pactado (31 en febrero), cae el último día.
+     *
+     * El número puede no arrancar en 1 (refinanciamiento): la fecha se cuenta
+     * desde la primera cuota del crédito.
      */
     public function dueDateFor(int $number): Carbon
     {
         $start = Carbon::parse($this->start_date)->startOfDay();
 
+        $indice = max(1, $number - $this->firstInstallmentNumber() + 1);
+
         $base = match ($this->periodicity) {
             // Semanal no tiene día del mes: se cuenta desde el inicio.
-            'weekly' => $start->copy()->addWeeks($number),
-            'yearly' => $start->copy()->startOfMonth()->addMonthsNoOverflow($number * 12),
-            default => $start->copy()->startOfMonth()->addMonthsNoOverflow($number),
+            'weekly' => $start->copy()->addWeeks($indice),
+            'yearly' => $start->copy()->startOfMonth()->addMonthsNoOverflow($indice * 12),
+            default => $start->copy()->startOfMonth()->addMonthsNoOverflow($indice),
         };
 
         if ($this->periodicity === 'weekly') {
