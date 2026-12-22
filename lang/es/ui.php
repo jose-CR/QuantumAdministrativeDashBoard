@@ -88,6 +88,8 @@ return [
         'resulting_installment' => 'Cuota resultante',
         'auto_option' => 'Calculado según la cuota',
         'no_credit' => 'No hay un crédito activo con saldo para refinanciar.',
+        'credit' => 'Crédito a refinanciar',
+        'credit_option' => 'Crédito #:id · saldo $:balance',
         'created_title' => 'Crédito refinanciado',
         'failed' => 'No se pudo refinanciar',
         'created_body' => 'Crédito #%d por $%s. El #%d quedó cerrado.',
@@ -507,6 +509,7 @@ return [
 
     'validation' => [
         'document_type_invalid' => 'Tipo de documento inválido.',
+        'installment_not_found' => 'No se encontró la cuota elegida.',
         'document_taken' => 'Ya hay un cliente con ese documento.',
         'municipality_not_in_department' => 'Ese municipio no existe en el departamento.',
         'district_not_in_municipality' => 'Ese distrito no existe en el municipio.',

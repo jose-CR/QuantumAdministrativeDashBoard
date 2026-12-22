@@ -7,8 +7,10 @@ use App\Filament\Admin\Actions\CreateGestionAction;
 use App\Filament\Admin\Actions\GestionHistoryAction;
 use App\Livewire\CustomerAttachments;
 use App\Livewire\CustomerStatement;
+use App\Models\Credit;
 use App\Models\Customer;
 use App\Models\Installment;
+use App\Models\PaymentHistory;
 use App\Support\ActividadesEconomicas;
 use App\Support\CreditStatus;
 use App\Support\ElSalvadorCatalogo;
@@ -33,7 +35,7 @@ class CustomerInfoList
 {
     private static function hasActiveCredit(Customer $record): bool
     {
-        return $record->activeCredit !== null;
+        return $record->activeCredits()->exists();
     }
 
     /**
@@ -41,7 +43,7 @@ class CustomerInfoList
      */
     private static function activeCredits(Customer $record)
     {
-        return $record->credits()->where('status', 'active');
+        return $record->activeCredits();
     }
 
     /**
@@ -88,6 +90,23 @@ class CustomerInfoList
             ->count();
 
         return "{$paid} / {$total}";
+    }
+
+    /**
+     * Porcentaje pagado de un crédito en concreto (la sección muestra uno por
+     * crédito activo, así que el progreso se calcula crédito a crédito).
+     */
+    private static function creditProgress(Credit $credit): string
+    {
+        if (! $credit->installments) {
+            return '0%';
+        }
+
+        $paid = $credit->installments()
+            ->where('status', 'paid')
+            ->count();
+
+        return number_format(($paid / $credit->installments) * 100, 0) . '%';
     }
 
     public static function configure(Schema $schema): Schema
@@ -188,6 +207,9 @@ class CustomerInfoList
 
                 /*
                  * CRÉDITO ACTIVO
+                 *
+                 * Un cliente puede tener más de un crédito activo (refinanciado, un
+                 * segundo bien): se muestra uno por crédito, no uno solo al azar.
                  */
                 Section::make(__('resources.clients.sections.active_credit'))
                     ->icon(Heroicon::CreditCard)
@@ -196,20 +218,82 @@ class CustomerInfoList
                     ->visible(fn (Customer $record): bool => self::hasActiveCredit($record)
                         || $record->gestiones()->exists())
                     ->schema([
-                        RepeatableEntry::make('activeCredit.items')
-                            ->label(__('resources.clients.fields.vehicle'))
+                        RepeatableEntry::make('activeCredits')
+                            ->label(__('resources.clients.fields.active_credits'))
                             ->schema([
-                                TextEntry::make('display_name')
-                                    ->label(__('resources.inventory.article.article'))
-                                    ->weight(FontWeight::SemiBold),
+                                TextEntry::make('huella')
+                                    ->label(__('ui.fingerprint.label'))
+                                    ->state(fn (Credit $record): string => filled($record->huella)
+                                        ? substr((string) $record->huella, 0, 8)
+                                        : '—')
+                                    ->weight(FontWeight::Bold),
 
-                                TextEntry::make('total')
-                                    ->label(__('resources.clients.fields.price'))
+                                RepeatableEntry::make('items')
+                                    ->label(__('resources.clients.fields.vehicle'))
+                                    ->schema([
+                                        TextEntry::make('display_name')
+                                            ->label(__('resources.inventory.article.article'))
+                                            ->weight(FontWeight::SemiBold),
+
+                                        TextEntry::make('total')
+                                            ->label(__('resources.clients.fields.price'))
+                                            ->money('USD')
+                                            ->weight(FontWeight::Medium),
+                                    ])
+                                    ->columns(2)
+                                    ->contained(false)
+                                    ->columnSpanFull(),
+
+                                // Los créditos viejos no guardaron el bien: se avisa en vez
+                                // de dejar el bloque vacío, que parece un error de la pantalla.
+                                TextEntry::make('missing_item')
+                                    ->hiddenLabel()
+                                    ->state(__('resources.credits.fields.no_item'))
+                                    ->icon(Heroicon::ExclamationTriangle)
+                                    ->color('warning')
+                                    ->visible(fn (Credit $record): bool => $record->items->isEmpty())
+                                    ->columnSpanFull(),
+
+                                TextEntry::make('installment_amount')
+                                    ->label(__('resources.clients.fields.installment_amount'))
+                                    ->money('USD'),
+
+                                TextEntry::make('pending_balance')
+                                    ->label(__('resources.clients.fields.pending_balance'))
                                     ->money('USD')
-                                    ->weight(FontWeight::Medium),
+                                    ->color('danger')
+                                    ->weight(FontWeight::Bold),
+
+                                TextEntry::make('total_amount')
+                                    ->label(__('resources.clients.fields.total_amount'))
+                                    ->money('USD')
+                                    ->color('success'),
+
+                                TextEntry::make('down_payment')
+                                    ->label(__('resources.clients.fields.down_payment'))
+                                    ->money('USD'),
+
+                                TextEntry::make('start_date')
+                                    ->label(__('resources.clients.fields.start_date'))
+                                    ->date('d/m/Y'),
+
+                                // Quién vendió. Los créditos viejos no lo tienen guardado:
+                                // se muestra vacío en vez de inventar un nombre.
+                                TextEntry::make('salesperson')
+                                    ->label(__('resources.clients.fields.salesperson'))
+                                    ->placeholder('—'),
+
+                                TextEntry::make('credit_progress')
+                                    ->label(__('resources.clients.fields.credit_progress'))
+                                    ->state(fn (Credit $record): string => self::creditProgress($record)),
+
+                                TextEntry::make('status')
+                                    ->label(__('resources.clients.fields.status.status'))
+                                    ->badge()
+                                    ->formatStateUsing(fn (?string $state): string => CreditStatus::label($state))
+                                    ->color(fn (?string $state): string => CreditStatus::color($state)),
                             ])
-                            ->columns(2)
-                            ->contained(false)
+                            ->columns(4)
                             ->columnSpanFull(),
 
                         /*
@@ -224,70 +308,8 @@ class CustomerInfoList
                             GestionHistoryAction::make(),
                         ])
                             ->columnSpanFull(),
-
-                        // Los créditos viejos no guardaron el bien: se avisa en vez de
-                        // dejar el bloque vacío, que parece un error de la pantalla.
-                        TextEntry::make('missing_item')
-                            ->hiddenLabel()
-                            ->state(__('resources.credits.fields.no_item'))
-                            ->icon(Heroicon::ExclamationTriangle)
-                            ->color('warning')
-                            ->visible(fn (Customer $record): bool => $record->activeCredit
-                                && $record->activeCredit->items->isEmpty())
-                            ->columnSpanFull(),
-
-                        TextEntry::make('activeCredit.installment_amount')
-                            ->label(__('resources.clients.fields.installment_amount'))
-                            ->money('USD'),
-
-                        TextEntry::make('activeCredit.pending_balance')
-                            ->label(__('resources.clients.fields.pending_balance'))
-                            ->money('USD')
-                            ->color('danger')
-                            ->weight(FontWeight::Bold),
-
-                        TextEntry::make('activeCredit.total_amount')
-                            ->label(__('resources.clients.fields.total_amount'))
-                            ->money('USD')
-                            ->color('success'),
-
-                        TextEntry::make('activeCredit.down_payment')
-                            ->label(__('resources.clients.fields.down_payment'))
-                            ->money('USD'),
-
-                        TextEntry::make('activeCredit.start_date')
-                            ->label(__('resources.clients.fields.start_date'))
-                            ->date('d/m/Y'),
-
-                        // Quién vendió. Los créditos viejos no lo tienen guardado:
-                        // se muestra vacío en vez de inventar un nombre.
-                        TextEntry::make('activeCredit.salesperson')
-                            ->label(__('resources.clients.fields.salesperson'))
-                            ->placeholder('—'),
-
-                        TextEntry::make('credit_progress')
-                            ->label(__('resources.clients.fields.credit_progress'))
-                            ->state(function (Customer $record): string {
-                                $credit = $record->activeCredit;
-
-                                if (! $credit || ! $credit->installments) {
-                                    return '0%';
-                                }
-
-                                $paid = $credit->installments()
-                                    ->where('status', 'paid')
-                                    ->count();
-
-                                return number_format(($paid / $credit->installments) * 100, 0) . '%';
-                            }),
-
-                        TextEntry::make('activeCredit.status')
-                            ->label(__('resources.clients.fields.status.status'))
-                            ->badge()
-                            ->formatStateUsing(fn (?string $state): string => CreditStatus::label($state))
-                            ->color(fn (?string $state): string => CreditStatus::color($state)),
                     ])
-                    ->columns(4)
+                    ->columns(1)
                     ->columnSpanFull(),
 
                 /*
@@ -299,14 +321,23 @@ class CustomerInfoList
                     ->visible(fn (Customer $record): bool => self::hasActiveCredit($record))
                     ->schema([
                         RepeatableEntry::make('payments')
-                            ->state(fn (Customer $record) => $record->activeCredit
-                                ?->paymentHistories()
+                            ->state(fn (Customer $record) => PaymentHistory::query()
+                                ->whereIn('credit_id', $record->activeCredits()->select('id'))
+                                ->with('credit')
                                 ->latest('payment_date')
-                                ->take(5)
-                                ->get() ?? collect())
+                                ->take(8)
+                                ->get())
                             ->label(__('resources.clients.fields.recent_payments'))
                             ->contained(false)
                             ->schema([
+                                // Con más de un crédito activo, la huella dice a cuál
+                                // pertenece cada pago (igual que los adjuntos).
+                                TextEntry::make('credit_huella')
+                                    ->label(__('ui.fingerprint.label'))
+                                    ->state(fn (PaymentHistory $record): string => filled($record->credit?->huella)
+                                        ? substr((string) $record->credit->huella, 0, 8)
+                                        : '—'),
+
                                 TextEntry::make('payment_date')
                                     ->label(__('resources.clients.fields.payment_date'))
                                     ->date('d/m/Y'),
@@ -329,7 +360,7 @@ class CustomerInfoList
                                     ->label(__('resources.clients.fields.receipt_number'))
                                     ->placeholder('—'),
                             ])
-                            ->columns(4),
+                            ->columns(5),
                     ])
                     ->columnSpanFull(),
 
