@@ -2,6 +2,7 @@
 
 namespace App\Filament\Admin\Resources\Credits\PaymentHistories\Tables;
 
+use App\Models\PaymentHistory;
 use App\Utils\Filament\FilamentSearch;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
@@ -19,9 +20,6 @@ class PaymentHistoriesTable
                 TextColumn::make('id')
                         ->toggleable(isToggledHiddenByDefault: true),
                 
-                TextColumn::make('credit_id')
-                    ->toggleable(isToggledHiddenByDefault: true),
-
                 TextColumn::make('user_id')
                     ->toggleable(isToggledHiddenByDefault: true),
 
@@ -39,6 +37,14 @@ class PaymentHistoriesTable
                             FilamentSearch::relationColumns($query, 'credit.client', $search, ['full_name',]);
                         }
                     ),
+
+                // La huella identifica a qué crédito pertenece el pago: con varios
+                // créditos del mismo cliente, el nombre solo no alcanza.
+                TextColumn::make('credit_huella')
+                    ->label(__('ui.fingerprint.label'))
+                    ->state(fn (PaymentHistory $record): string => filled($record->credit?->huella)
+                        ? substr((string) $record->credit->huella, 0, 8)
+                        : '—'),
 
                 TextColumn::make('amount')
                     ->label(__('resources.credits.payment_histories.amount')),

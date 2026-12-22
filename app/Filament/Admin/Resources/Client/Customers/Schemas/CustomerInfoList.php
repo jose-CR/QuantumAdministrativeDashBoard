@@ -9,6 +9,7 @@ use App\Livewire\CustomerAttachments;
 use App\Models\Credit;
 use App\Models\Customer;
 use App\Models\Installment;
+use App\Models\PaymentHistory;
 use App\Support\ActividadesEconomicas;
 use App\Support\CreditStatus;
 use App\Support\ElSalvadorCatalogo;
@@ -218,9 +219,11 @@ class CustomerInfoList
                         RepeatableEntry::make('activeCredits')
                             ->label(__('resources.clients.fields.active_credits'))
                             ->schema([
-                                TextEntry::make('id')
-                                    ->label(__('resources.credits.installment.credit'))
-                                    ->prefix('#')
+                                TextEntry::make('huella')
+                                    ->label(__('ui.fingerprint.label'))
+                                    ->state(fn (Credit $record): string => filled($record->huella)
+                                        ? substr((string) $record->huella, 0, 8)
+                                        : '—')
                                     ->weight(FontWeight::Bold),
 
                                 RepeatableEntry::make('items')
@@ -316,14 +319,23 @@ class CustomerInfoList
                     ->visible(fn (Customer $record): bool => self::hasActiveCredit($record))
                     ->schema([
                         RepeatableEntry::make('payments')
-                            ->state(fn (Customer $record) => $record->activeCredit
-                                ?->paymentHistories()
+                            ->state(fn (Customer $record) => PaymentHistory::query()
+                                ->whereIn('credit_id', $record->activeCredits()->select('id'))
+                                ->with('credit')
                                 ->latest('payment_date')
-                                ->take(5)
-                                ->get() ?? collect())
+                                ->take(8)
+                                ->get())
                             ->label(__('resources.clients.fields.recent_payments'))
                             ->contained(false)
                             ->schema([
+                                // Con más de un crédito activo, la huella dice a cuál
+                                // pertenece cada pago (igual que los adjuntos).
+                                TextEntry::make('credit_huella')
+                                    ->label(__('ui.fingerprint.label'))
+                                    ->state(fn (PaymentHistory $record): string => filled($record->credit?->huella)
+                                        ? substr((string) $record->credit->huella, 0, 8)
+                                        : '—'),
+
                                 TextEntry::make('payment_date')
                                     ->label(__('resources.clients.fields.payment_date'))
                                     ->date('d/m/Y'),
@@ -346,7 +358,7 @@ class CustomerInfoList
                                     ->label(__('resources.clients.fields.receipt_number'))
                                     ->placeholder('—'),
                             ])
-                            ->columns(4),
+                            ->columns(5),
                     ])
                     ->columnSpanFull(),
 
