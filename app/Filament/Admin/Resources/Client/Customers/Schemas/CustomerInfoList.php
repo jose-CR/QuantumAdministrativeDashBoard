@@ -6,11 +6,13 @@ use App\Filament\Admin\Actions\AttachFileAction;
 use App\Filament\Admin\Actions\CreateGestionAction;
 use App\Filament\Admin\Actions\GestionHistoryAction;
 use App\Livewire\CustomerAttachments;
+use App\Livewire\CustomerStatement;
 use App\Models\Customer;
 use App\Models\Installment;
 use App\Support\ActividadesEconomicas;
 use App\Support\CreditStatus;
 use App\Support\ElSalvadorCatalogo;
+use App\Support\Permissions\ActionPermissions;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Livewire;
@@ -328,6 +330,23 @@ class CustomerInfoList
                                     ->placeholder('—'),
                             ])
                             ->columns(4),
+                    ])
+                    ->columnSpanFull(),
+
+                /*
+                 * ESTADO DE CUENTA
+                 *
+                 * Las mismas cifras del Excel, en pantalla: resumen (facturado,
+                 * abonado, saldo, vencido, por vencer) y la regla if/else que decide
+                 * entre créditos, facturas pendientes o historial pagado.
+                 */
+                Section::make(__('ui.statement_panel.section'))
+                    ->icon(Heroicon::Banknotes)
+                    ->visible(fn (): bool => auth()->user()?->can(ActionPermissions::ACCOUNT_STATEMENT) ?? false)
+                    ->schema([
+                        Livewire::make(CustomerStatement::class, fn (Customer $record): array => [
+                            'record' => $record,
+                        ]),
                     ])
                     ->columnSpanFull(),
 

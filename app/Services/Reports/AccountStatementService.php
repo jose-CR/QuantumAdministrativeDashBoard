@@ -56,6 +56,62 @@ final class AccountStatementService
     }
 
     /**
+     * Estado de cuenta para mostrarlo en la ficha del cliente (no el Excel).
+     *
+     * La regla de pantalla (if / else if):
+     *  - crédito con saldo → créditos (cuota, saldo, vencidas y su plan);
+     *  - sin crédito pero con facturas con saldo → facturas pendientes;
+     *  - las dos cosas → dos bloques separados (créditos arriba, facturas aparte);
+     *  - nada pendiente → aviso «sin saldo» + historial pagado.
+     *
+     * @return array<string, mixed>
+     */
+    public function panel(Customer $customer): array
+    {
+        $facturas = $this->invoices($customer);
+        $creditos = $this->credits($customer);
+
+        $resumen = $this->summary($facturas, $creditos);
+        $hoy = now()->startOfDay();
+
+        $creditosConSaldo = $creditos->filter(fn (Credit $credito): bool => (float) $credito->pending_balance > 0);
+        $pendientes = $facturas->filter(fn (Inflow $factura): bool => $this->balance($factura) > 0);
+        $pagadas = $facturas->reject(fn (Inflow $factura): bool => $this->balance($factura) > 0);
+
+        return [
+            'resumen' => $resumen,
+            'tiene_creditos' => $creditosConSaldo->isNotEmpty(),
+            'tiene_facturas' => $pendientes->isNotEmpty(),
+            'sin_saldo' => $creditosConSaldo->isEmpty() && $pendientes->isEmpty(),
+            'creditos' => $this->paymentPlans($customer, $creditosConSaldo),
+            'facturas_pendientes' => $pendientes
+                ->map(fn (Inflow $factura): array => $this->invoiceRow($factura, $creditos, $hoy))
+                ->values()
+                ->all(),
+            'facturas_pagadas' => $pagadas
+                ->map(fn (Inflow $factura): array => $this->invoiceRow($factura, $creditos, $hoy) + [
+                    'metodo' => $this->paymentMethodLabel($factura),
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * Etiqueta legible del método de pago de una factura (las facturas no tienen
+     * historial de pagos propio: el método vive en la propia fila).
+     */
+    private function paymentMethodLabel(Inflow $factura): string
+    {
+        return match ($factura->payment_method) {
+            'cash' => __('resources.payment_history.cash'),
+            'card' => __('resources.payment_history.card'),
+            'bank_transfer' => __('resources.payment_history.bank_transfer'),
+            default => (string) ($factura->payment_method ?? '—'),
+        };
+    }
+
+    /**
      * Todas las facturas del cliente: primero las que tienen saldo, de la más vieja a
      * la más nueva; después las pagadas, de la más reciente a la más vieja.
      *
@@ -214,6 +270,7 @@ final class AccountStatementService
             $pendientes = $cuotas->filter(fn ($cuota): bool => (float) $cuota->remaining_balance > 0);
 
             $planes[] = [
+                'huella' => filled($credito->huella) ? substr((string) $credito->huella, 0, 8) : null,
                 'referencia' => __('ui.statement.credit') . ' #' . $credito->getKey(),
                 'numero' => $credito->getKey(),
                 // Datos del crédito para que la hoja se entienda sola.
