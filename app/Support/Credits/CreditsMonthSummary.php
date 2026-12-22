@@ -261,6 +261,9 @@ final class CreditsMonthSummary
             ->join('customers as cu', 'cu.id', '=', 'c.customer_id')
             ->whereNotNull('c.huella')
             ->whereNotIn('c.status', ['cancelled', 'refinanced'])
+            // Solo cuotas por pagar: pendientes y atrasadas. Las pagadas, canceladas
+            // y refinanciadas ya no vencen.
+            ->whereIn('i.status', ['pending', 'late'])
             ->whereBetween('i.due_date', [$desde, $hasta])
             ->groupBy('c.id', 'c.huella', 'cu.full_name', 'c.salesperson', 'c.periodicity')
             ->selectRaw('c.id as credit_id, c.customer_id, c.huella, cu.full_name as customer, c.salesperson, c.periodicity, count(*) as installments, sum(i.amount) as amount')

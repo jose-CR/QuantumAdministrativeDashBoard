@@ -37,6 +37,7 @@ class CreditsDueWidgetTest extends TestCase
         array $etiquetas = [],
         bool $conHuella = true,
         ?string $vendedor = null,
+        string $statusCuota = 'pending',
     ): Credit {
         $cliente = Customer::factory()->create(['full_name' => $nombre]);
 
@@ -44,22 +45,24 @@ class CreditsDueWidgetTest extends TestCase
             $cliente->attachTag(Tag::findOrCreate($etiqueta, 'customer'));
         }
 
+        $saldo = $statusCuota === 'paid' ? 0.0 : $monto;
+
         $credito = Credit::factory()->create([
             'customer_id' => $cliente->id,
             'status' => 'active',
             'installments' => 1,
             'installment_amount' => $monto,
             'total_amount' => $monto,
-            'pending_balance' => $monto,
+            'pending_balance' => $saldo,
             'salesperson' => $vendedor,
         ]);
 
         $credito->installments()->create([
             'number' => 1,
             'amount' => $monto,
-            'remaining_balance' => $monto,
+            'remaining_balance' => $saldo,
             'due_date' => $vence,
-            'status' => 'pending',
+            'status' => $statusCuota,
         ]);
 
         if (! $conHuella) {
@@ -118,5 +121,21 @@ class CreditsDueWidgetTest extends TestCase
         $filas = app(CreditsMonthSummary::class)->dueByCredit('2026-11-01', '2026-11-30');
 
         $this->assertSame([__('ui.widgets.no_tag')], $filas[0]['tags']);
+    }
+
+    public function test_solo_entran_cuotas_por_pagar_pending_y_late(): void
+    {
+        $this->creditoConCuota('Cliente Pendiente', 100, '2026-11-10', ['Crédito de ventas']);
+        $this->creditoConCuota('Cliente Atrasado', 150, '2026-11-12', ['Crédito de ventas'], statusCuota: 'late');
+        $this->creditoConCuota('Cliente Pagado', 200, '2026-11-14', ['Crédito de ventas'], statusCuota: 'paid');
+        $this->creditoConCuota('Cliente Cancelado', 300, '2026-11-16', ['Crédito de ventas'], statusCuota: 'cancelled');
+
+        $filas = app(CreditsMonthSummary::class)->dueByCredit('2026-11-01', '2026-11-30');
+
+        $this->assertCount(2, $filas);
+        $this->assertEqualsCanonicalizing(
+            ['Cliente Pendiente', 'Cliente Atrasado'],
+            array_column($filas, 'customer'),
+        );
     }
 }
