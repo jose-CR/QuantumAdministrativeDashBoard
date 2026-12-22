@@ -28,6 +28,9 @@ DESCONOCIDO = "Desconocido"
 
 BORDE = Side(style="thin", color="BFBFBF")
 
+# Filas vacías al final del bloque de gestiones, para anotar a mano la llamada del día.
+GESTIONES_EN_BLANCO = 3
+
 DINERO = '"$"#,##0.00'
 PORCENTAJE = '0.00"%"'
 
@@ -128,6 +131,76 @@ def nombre_hoja(indice, nombre):
     return f"{indice:02d} {limpio}"[:31]
 
 
+def ultima_gestion(cuenta):
+    """Fecha y persona de la gestión más reciente, para la hoja Resumen."""
+    gestiones = cuenta.get("gestiones") or []
+
+    if not gestiones:
+        return "—"
+
+    primera = gestiones[0]
+    fecha = (primera.get("fecha") or "").split(" ")[0]
+    persona = primera.get("persona") or ""
+
+    return " · ".join(parte for parte in (fecha, persona) if parte) or "—"
+
+
+def bloque_gestiones(hoja, fila, gestiones):
+    """Gestiones de cobro al final de la hoja del cliente.
+
+    Lo registrado en el panel (qué dijo el cliente) y, debajo, filas en blanco
+    para anotar a mano la llamada del día. El comentario se estira sobre D:G,
+    que es lo que le da ancho en la hoja.
+    """
+    fila = banda(hoja, fila, "GESTIONES DE COBRO", 7)
+
+    hoja.cell(row=fila, column=1, value=(
+        "Lo que dijo el cliente en cada llamada o visita. "
+        "Las filas en blanco son para anotar a mano la gestión de hoy."
+    )).font = Font(size=9, italic=True, color="7F7F7F")
+    fila += 1
+
+    for columna, titulo in enumerate(["Fecha", "Persona", "Teléfono", "Comentario"], start=1):
+        celda = hoja.cell(row=fila, column=columna, value=titulo)
+        celda.fill = PatternFill("solid", fgColor=AZUL_CLARO)
+        celda.font = Font(bold=True, size=9)
+        celda.border = Border(bottom=BORDE)
+        celda.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+
+    for columna in range(4, 8):
+        celda = hoja.cell(row=fila, column=columna)
+        celda.fill = PatternFill("solid", fgColor=AZUL_CLARO)
+        celda.border = Border(bottom=BORDE)
+
+    hoja.merge_cells(start_row=fila, start_column=4, end_row=fila, end_column=7)
+    hoja.row_dimensions[fila].height = 26
+    fila += 1
+
+    filas = [
+        (
+            gestion.get("fecha") or "", gestion.get("persona") or "",
+            gestion.get("telefono") or "", gestion.get("comentario") or "",
+        )
+        for gestion in gestiones
+    ]
+    filas += [("", "", "", "")] * GESTIONES_EN_BLANCO
+
+    for fecha, persona, telefono, comentario in filas:
+        for columna, valor in enumerate([fecha, persona, telefono, comentario], start=1):
+            celda = hoja.cell(row=fila, column=columna, value=valor or None)
+            celda.border = Border(bottom=BORDE)
+            celda.alignment = Alignment(vertical="top", wrap_text=True, horizontal="left")
+
+        for columna in range(4, 8):
+            hoja.cell(row=fila, column=columna).border = Border(bottom=BORDE)
+
+        hoja.merge_cells(start_row=fila, start_column=4, end_row=fila, end_column=7)
+        hoja.row_dimensions[fila].height = 30 if comentario else 22
+        fila += 1
+
+    return fila + 1
+
+
 # ---------------------------------------------------------------- hojas
 
 
@@ -142,13 +215,13 @@ def hoja_resumen(libro, datos):
     hoja.sheet_properties.tabColor = "C00000"
 
     for columna, ancho in {
-        "A": 5, "B": 30, "C": 20, "D": 14, "E": 10, "F": 14, "G": 14, "H": 14, "I": 9, "J": 9,
+        "A": 5, "B": 30, "C": 20, "D": 14, "E": 10, "F": 14, "G": 14, "H": 14, "I": 9, "J": 9, "K": 26,
     }.items():
         hoja.column_dimensions[columna].width = ancho
 
     total_vencido = sum(c["resumen"]["saldo_vencido"] for c in datos["clientes"])
 
-    banda(hoja, 1, "QUANTUM · Estados de cuenta por cliente", 10)
+    banda(hoja, 1, "QUANTUM · Estados de cuenta por cliente", 11)
     hoja.cell(row=2, column=1, value=(
         f"Generado el {datos['generado']} · {len(datos['clientes'])} cliente(s) · "
         f"saldo vencido ${total_vencido:,.2f}"
@@ -157,7 +230,7 @@ def hoja_resumen(libro, datos):
     fila = 4
     fila = cabecera_tabla(hoja, fila, [
         "#", "Cliente", "Documento", "Teléfono", "Créditos", "Total", "Pagado",
-        "Saldo", "Cuotas", "Vencidas",
+        "Saldo", "Cuotas", "Vencidas", "Última gestión",
     ])
 
     # Se conserva el índice original de cada cuenta: es el número de su hoja.
@@ -180,7 +253,7 @@ def hoja_resumen(libro, datos):
 
     def escribir_monto(fila_actual, etiqueta, valores, color_fondo, color_texto="000000"):
         hoja.cell(row=fila_actual, column=2, value=etiqueta).font = Font(bold=True, color=color_texto)
-        for columna in (1, 3, 4, 5, 9, 10):
+        for columna in (1, 3, 4, 5, 9, 10, 11):
             celda = hoja.cell(row=fila_actual, column=columna)
             celda.fill = PatternFill("solid", fgColor=color_fondo)
         for columna, clave in ((6, "total"), (7, "pagado"), (8, "saldo")):
@@ -211,7 +284,7 @@ def hoja_resumen(libro, datos):
             valores = [
                 indice, cliente["nombre"], cliente["documento"], cliente["telefono"],
                 resumen["creditos"], resumen["total"], resumen["pagado"], resumen["saldo"],
-                resumen["cuotas"], resumen["vencidas"],
+                resumen["cuotas"], resumen["vencidas"], ultima_gestion(cuenta),
             ]
 
             for columna, valor in enumerate(valores, start=1):
@@ -390,6 +463,9 @@ def hoja_cliente(libro, indice, cuenta):
             fila += 1
 
         fila += 1
+
+    # Gestiones al final: es lo que el vendedor mira antes de llamar y anota después.
+    bloque_gestiones(hoja, fila + 1, cuenta.get("gestiones") or [])
 
     hoja.freeze_panes = "A3"
     hoja.page_setup.orientation = "portrait"

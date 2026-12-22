@@ -40,6 +40,13 @@ return [
      */
     'statement' => [
         'company_tag' => 'Empresa',
+
+        /*
+         * Cuántas gestiones de cobro se listan en la hoja de cada cliente del informe.
+         * Son las más recientes: es lo que el vendedor necesita para llamar. Debajo van
+         * filas en blanco para anotar a mano la gestión del día.
+         */
+        'gestiones' => 5,
     ],
 
     /*
