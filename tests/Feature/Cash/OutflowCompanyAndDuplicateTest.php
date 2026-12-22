@@ -74,12 +74,19 @@ class OutflowCompanyAndDuplicateTest extends TestCase
         $this->assertSame('DLC', $opciones['DLC · ' . __('ui.general.inactive')]);
     }
 
-    public function test_el_select_tolera_empresas_viejas_que_no_estan_en_el_catalogo(): void
+    public function test_el_select_solo_ofrece_el_catalogo_en_nuevos_pero_tolera_la_empresa_actual(): void
     {
         // Egreso cargado antes del catálogo, con texto libre.
         $this->egreso(['company' => 'Ferretería La Vieja']);
 
-        $this->assertSame('Ferretería La Vieja', OutflowForm::companyOptions()['Ferretería La Vieja']);
+        // Egresos nuevos: solo el catálogo, no arrastra empresas viejas de la base.
+        $this->assertArrayNotHasKey('Ferretería La Vieja', OutflowForm::companyOptions());
+
+        // Al editar ese egreso viejo, su empresa se sigue ofreciendo.
+        $this->assertSame(
+            'Ferretería La Vieja',
+            OutflowForm::companyOptions('Ferretería La Vieja')['Ferretería La Vieja']
+        );
     }
 
     public function test_una_factura_repetida_avisa_y_no_se_crea(): void

@@ -23,13 +23,14 @@ use Filament\Schemas\Schema;
 class OutflowForm
 {
     /**
-     * Empresas para el select: las del catálogo JSON (las inactivas marcadas) más las que
-     * quedaron como texto libre en egresos viejos. Sin la unión, editar un egreso
-     * anterior falla la validación del select porque su empresa no está en la lista.
+     * Empresas para el select: solo las del catálogo JSON (las inactivas marcadas).
+     * Al editar un egreso viejo cuya empresa ya no está en el catálogo, se agrega el
+     * valor actual para que la validación no lo rechace; así una empresa quitada deja
+     * de salir en egresos nuevos sin romper los que ya la tienen.
      *
      * @return array<string, string>
      */
-    public static function companyOptions(): array
+    public static function companyOptions(?string $actual = null): array
     {
         try {
             $catalogo = app(CompaniesCatalog::class)->all();
@@ -51,16 +52,10 @@ class OutflowForm
             $opciones[$etiqueta] = $nombre;
         }
 
-        $usadas = Outflow::query()
-            ->select('company')
-            ->distinct()
-            ->orderBy('company')
-            ->pluck('company');
+        $actual = trim((string) $actual);
 
-        foreach ($usadas as $nombre) {
-            if (filled($nombre) && ! isset($enCatalogo[mb_strtolower((string) $nombre)])) {
-                $opciones[(string) $nombre] = (string) $nombre;
-            }
+        if ($actual !== '' && ! isset($enCatalogo[mb_strtolower($actual)])) {
+            $opciones[$actual] = $actual;
         }
 
         ksort($opciones);
@@ -103,12 +98,11 @@ class OutflowForm
                     ->label(__('resources.flow.outflow.date'))
                     ->required(),
                 
-                // Las empresas salen del catálogo JSON (General → Empresas). Se suman
-                // las que ya están guardadas como texto en egresos viejos: si el select
-                // no las ofrece, editar un egreso anterior falla la validación.
+                // Las empresas salen del catálogo JSON (General → Empresas). Al editar un
+                // egreso viejo, su empresa se suma al select para no romper la validación.
                 Select::make('company')
                     ->label(__('resources.flow.outflow.company'))
-                    ->options(fn (): array => static::companyOptions())
+                    ->options(fn (Get $get): array => static::companyOptions($get('company')))
                     ->searchable()
                     ->native(false)
                     ->required(),
