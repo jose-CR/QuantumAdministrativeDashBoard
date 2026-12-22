@@ -176,7 +176,21 @@ class Customer extends Model
     public function activeCredit()
     {
         return $this->hasOne(Credit::class)
-            ->where('status', 'active');
+            ->where('status', 'active')
+            ->latestOfMany('id');
+    }
+
+    /**
+     * Todos los créditos activos, del más antiguo al más nuevo.
+     *
+     * `activeCredit()` sigue existiendo para lo que asume UN solo activo (y ahora
+     * devuelve el más reciente, no uno al azar); lo que soporta varios usa esto.
+     */
+    public function activeCredits(): HasMany
+    {
+        return $this->hasMany(Credit::class)
+            ->where('status', 'active')
+            ->orderBy('id');
     }
 
     public function latestCredit()

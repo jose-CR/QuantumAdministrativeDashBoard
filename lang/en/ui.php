@@ -88,6 +88,8 @@ return [
         'resulting_installment' => 'Resulting installment',
         'auto_option' => 'Calculated from the installment',
         'no_credit' => 'There is no active credit with a balance to refinance.',
+        'credit' => 'Credit to refinance',
+        'credit_option' => 'Credit #:id · balance $:balance',
         'created_title' => 'Credit refinanced',
         'failed' => 'The credit could not be refinanced',
         'created_body' => 'Credit #%d for $%s. #%d was closed.',
@@ -482,6 +484,7 @@ return [
 
     'validation' => [
         'document_type_invalid' => 'Invalid document type.',
+        'installment_not_found' => 'The selected installment was not found.',
         'document_taken' => 'A customer with that document already exists.',
         'municipality_not_in_department' => 'That municipality does not exist in the department.',
         'district_not_in_municipality' => 'That district does not exist in the municipality.',

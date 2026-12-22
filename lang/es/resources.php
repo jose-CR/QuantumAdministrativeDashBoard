@@ -420,6 +420,7 @@ return [
                 'receipt_number' => 'Número de comprobante',
                 'payment_date' => 'Fecha de pago',
                 'installment_format' => 'Cuota #:number - Saldo: $:balance',
+                'installment_format_credit' => 'Crédito #:credit · Cuota #:number - Saldo: $:balance',
             ],
 
             'refinance' => [

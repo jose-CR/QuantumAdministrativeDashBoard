@@ -19,6 +19,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 class PayInstallmentAction extends Action
@@ -43,29 +44,32 @@ class PayInstallmentAction extends Action
                         Select::make('installment_id')
                             ->label(__('resources.credits.clients.pay_installment.installment_to_pay'))
                             ->options(function ($record) {
-                                $credit = $this->resolveCredit($record);
+                                $installments = static::unpaidInstallmentsFor($record);
 
-                                if (! $credit) {
-                                    return [];
-                                }
+                                // Con más de un crédito activo se antepone el crédito a la
+                                // cuota, si no dos «Cuota #1» serían indistinguibles.
+                                $variosCreditos = $installments->pluck('credit_id')->unique()->count() > 1;
 
-                                return $credit->installments()
-                                    ->whereIn('status', Installment::UNPAID_STATUSES)
-                                    ->orderBy('number')
-                                    ->get()
-                                    ->mapWithKeys(fn ($installment) => [
-                                        $installment->id => __(
+                                return $installments->mapWithKeys(function ($installment) use ($variosCreditos) {
+                                    $label = $variosCreditos
+                                        ? __(
+                                            'resources.credits.clients.pay_installment.installment_format_credit',
+                                            [
+                                                'credit' => $installment->credit_id,
+                                                'number' => $installment->number,
+                                                'balance' => number_format($installment->remaining_balance, 2),
+                                            ]
+                                        )
+                                        : __(
                                             'resources.credits.clients.pay_installment.installment_format',
                                             [
                                                 'number' => $installment->number,
-                                                'balance' => number_format(
-                                                    $installment->remaining_balance,
-                                                    2
-                                                ),
+                                                'balance' => number_format($installment->remaining_balance, 2),
                                             ]
-                                        ),
-                                    ])
-                                    ->toArray();
+                                        );
+
+                                    return [$installment->id => $label];
+                                })->toArray();
                             })
                             ->required()
                             ->searchable(),
@@ -116,9 +120,12 @@ class PayInstallmentAction extends Action
                     ->columns(2),
             ])
             ->action(function (array $data, $record) {
-                $credit = $this->resolveCredit($record);
+                $installment = Installment::query()->find((int) ($data['installment_id'] ?? 0));
+                $credit = $installment?->credit;
 
                 if (! $credit) {
+                    Alert::stop(__('ui.validation.installment_not_found'), __('ui.errors.payment'));
+
                     return;
                 }
 
@@ -130,7 +137,7 @@ class PayInstallmentAction extends Action
                         receiptNumber: $data['receipt_number'],
                         notes: null,
                         mode: 'single',
-                        installmentId: (int) $data['installment_id'],
+                        installmentId: $installment->id,
                         bankId: $data['bank_id'] ?? null,
                         paymentDate: $data['payment_date'],
                     );
@@ -145,11 +152,33 @@ class PayInstallmentAction extends Action
             });
     }
 
-    protected function resolveCredit(ModelsCustomer|Credit $record): ?Credit
+    /**
+     * Cuotas impagas que se pueden cobrar desde este registro: todas las de los
+     * créditos activos del cliente (o las del crédito, si es un crédito).
+     *
+     * @return Collection<int, Installment>
+     */
+    public static function unpaidInstallmentsFor(ModelsCustomer|Credit $record): Collection
     {
-        return match (true) {
-            $record instanceof ModelsCustomer => $record->activeCredit,
-            $record instanceof Credit => $record,
-        };
+        $credits = $record instanceof ModelsCustomer
+            ? $record->activeCredits()->get()
+            : collect([$record]);
+
+        return $credits
+            ->flatMap(fn (Credit $credit) => $credit->installments()
+                ->whereIn('status', Installment::UNPAID_STATUSES)
+                ->orderBy('number')
+                ->get())
+            ->sortBy(fn (Installment $installment) => [$installment->credit_id, $installment->number])
+            ->values();
+    }
+
+    /**
+     * Crédito dueño de una cuota: al cobrar desde el cliente hay que saber a cuál
+     * de sus créditos pertenece la cuota elegida.
+     */
+    public static function creditForInstallment(int $installmentId): ?Credit
+    {
+        return Installment::query()->find($installmentId)?->credit;
     }
 }

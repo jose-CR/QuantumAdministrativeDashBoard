@@ -416,6 +416,7 @@ return [
                 'receipt_number' => 'Receipt Number',
                 'payment_date' => 'Payment Date',
                 'installment_format' => 'Installment #:number - Balance: $:balance',
+                'installment_format_credit' => 'Credit #:credit · Installment #:number - Balance: $:balance',
             ],
 
             'refinance' => [
