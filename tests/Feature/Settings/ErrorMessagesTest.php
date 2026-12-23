@@ -89,8 +89,7 @@ class ErrorMessagesTest extends TestCase
         try {
             Alert::fromRule(BusinessRuleException::field('amount', 'El monto es muy alto.'));
         } catch (ValidationException $error) {
-            // El campo del formulario vive bajo `data.` en el estado de Filament.
-            $this->assertSame('El monto es muy alto.', $error->errors()['data.amount'][0] ?? '');
+            $this->assertSame('El monto es muy alto.', $error->errors()['amount'][0] ?? '');
 
             throw $error;
         }
